@@ -1,6 +1,13 @@
 __pycache__/
-venv/
-.venv/
-.DS_Store
-# hashes guardados por integrity.py (dependen de cada computadora)
-output/hashes_referencia.txt
+*.pyc
+output/*.txt
+output/*.json
+# reportes consolidados de ejemplo que se entregan como evidencia
+!output/reporte_consolidado_trafico_laboratorio.txt
+!output/reporte_consolidado_trafico_laboratorio.json
+!output/reporte_consolidado_eventos_avance1.txt
+!output/reporte_consolidado_eventos_avance1.json
+output/*.tmp
+keys/
+*.key
+.cyberguard/

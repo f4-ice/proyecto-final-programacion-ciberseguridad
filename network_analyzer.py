@@ -1,99 +1,117 @@
-# network_analyzer.py
-# Analisis de un archivo de trafico de red sintetico, busqueda de sospechas
-# (puertos inseguros, HTTP sin cifrar, metodos inseguros, escaneo de puertos,
-# posible exfiltracion e indicadores de persistencia)
+"""Reglas de trafico de red: RED-01 a RED-07 y el indicador PER-01."""
+import ipaddress
 
-# ----- Configuracion (valores que se pueden cambiar) -----
-PUERTOS_INSEGUROS = {21: "FTP", 23: "Telnet", 110: "POP3", 143: "IMAP"}
-PUERTOS_HTTP = [80, 8080]
-METODOS_INSEGUROS = ["PUT", "DELETE", "TRACE", "CONNECT"]
-UMBRAL_ESCANEO = 5        # puertos distintos con SYN desde una misma IP
-UMBRAL_BYTES = 1000000    # bytes salientes que se consideran sospechosos
-# rutas o archivos que se usan para que un atacante se quede en el sistema (persistencia)
-INDICADORES_PERSISTENCIA = ["authorized_keys", "cron", ".bashrc", "rc.local",
-                            "startup", "currentversion/run", "systemd", "launchagents"]
+import risk_engine
+from validation import escapar_control
 
 
-def crear_hallazgo(regla, severidad, evidencia):
-    """Guarda un hallazgo con la regla que lo detecto y su evidencia"""
-    return {"regla": regla, "severidad": severidad, "evidencia": evidencia}
+def _evidencia(registro, detalle=""):
+    extra = f" {detalle}" if detalle else ""
+    return f"Linea {registro['linea']}{extra}: {escapar_control(registro['texto_original'])}"
 
 
-def analizar(registros):
-    """Aplica las reglas a los registros validos y devuelve los hallazgos"""
+def _rango(registros):
+    """Texto con las lineas del grupo. Si son seguidas: 'lineas 17 a 22'; si no, se listan todas
+    (los eventos se ordenan por hora, asi que las lineas pueden no estar seguidas)."""
+    numeros = sorted(r["linea"] for r in registros)
+    if numeros == list(range(numeros[0], numeros[-1] + 1)):
+        return f"lineas {numeros[0]} a {numeros[-1]}"
+    return "lineas " + ", ".join(str(n) for n in numeros)
+
+
+def _marcar(hallazgos, cfg, id_regla, texto, registros, ip, extra=None):
+    risk_engine.agregar(
+        hallazgos, cfg, id_regla, texto, ip=ip,
+        lineas=[r["linea"] for r in registros],
+        originales=[r["texto_original"] for r in registros],
+        extra=extra,
+    )
+
+
+def buscar_rafagas(eventos, ventana_s, minimo, clave):
+    """Busca grupos de eventos dentro de una ventana de tiempo.
+
+    eventos: lista de dicts con 'tiempo' y 'registro'.
+    clave: funcion que dice que valor cuenta como distinto (puerto, linea...).
+    """
+    eventos = sorted(eventos, key=lambda e: e["tiempo"])
+    grupos = []
+    i = 0
+    while i < len(eventos):
+        j = i
+        while j + 1 < len(eventos) and (eventos[j + 1]["tiempo"] - eventos[i]["tiempo"]).total_seconds() <= ventana_s:
+            j += 1
+        grupo = eventos[i:j + 1]
+        if len({clave(e) for e in grupo}) >= minimo:
+            grupos.append(grupo)
+            i = j + 1  # cada rafaga se reporta una sola vez
+        else:
+            i += 1
+    return grupos
+
+
+def analizar(registros, cfg):
+    umbrales, listas = cfg["umbrales"], cfg["listas"]
+    red_esperada = ipaddress.ip_network(umbrales["red_esperada"])
     hallazgos = []
-    puertos_por_origen = {}   # IP origen -> lista de puertos con SYN
 
+    # Reglas que miran un solo registro
     for r in registros:
-        puerto = r["puerto_destino"]
-        texto = "Linea " + str(r["linea"]) + ": " + r["ip_origen"] + " -> " + r["ip_destino"] + ":" + str(puerto)
-
-        # Regla 1: puerto inseguro
-        if puerto in PUERTOS_INSEGUROS:
-            nombre = PUERTOS_INSEGUROS[puerto]
-            hallazgos.append(crear_hallazgo("Puerto inseguro (" + nombre + ")", "ALTA", texto))
-
-        # Regla 2: HTTP sin cifrar
-        if r["protocolo"] == "HTTP" or puerto in PUERTOS_HTTP:
-            hallazgos.append(crear_hallazgo("HTTP sin cifrar", "MEDIA", texto))
-
-        # Regla 3: metodo HTTP inseguro
-        if r["metodo"] in METODOS_INSEGUROS:
-            hallazgos.append(crear_hallazgo("Metodo HTTP inseguro (" + r["metodo"] + ")", "ALTA", texto))
-
-        # Regla 4: primera parte, guardar los puertos a los que cada IP manda SYN (sin ACK)
-        if "S" in r["flags"] and "A" not in r["flags"]:
-            if r["ip_origen"] not in puertos_por_origen:
-                puertos_por_origen[r["ip_origen"]] = []
-            if puerto not in puertos_por_origen[r["ip_origen"]]:
-                puertos_por_origen[r["ip_origen"]].append(puerto)
-
-        # Regla 5: posible exfiltracion (exceso de trafico saliente)
-        if r["bytes"] >= UMBRAL_BYTES:
-            hallazgos.append(crear_hallazgo("Posible exfiltracion", "ALTA",
-                                            texto + " (" + str(r["bytes"]) + " bytes)"))
-
-        # Regla 6: indicador de persistencia en la ruta pedida
-        ruta = r["ruta"].lower()
-        for indicador in INDICADORES_PERSISTENCIA:
-            if indicador in ruta:
-                hallazgos.append(crear_hallazgo("Indicador de persistencia (" + indicador + ")", "ALTA",
-                                                texto + " " + r["metodo"] + " " + r["ruta"]))
+        d = r["datos"]
+        if str(d["puerto"]) in listas["puertos_inseguros"]:
+            nombre = listas["puertos_inseguros"][str(d["puerto"])]
+            _marcar(hallazgos, cfg, "RED-01", _evidencia(r, f"({nombre})"), [r], d["origen"])
+        # HTTP sin cifrar: puerto 80/8080 o protocolo HTTP (formato del Avance 1)
+        if d["puerto"] in listas["puertos_http"] or d["protocolo"].upper() == "HTTP":
+            _marcar(hallazgos, cfg, "RED-02", _evidencia(r), [r], d["origen"])
+        if d["metodo"].upper() in listas["metodos_inseguros"]:
+            _marcar(hallazgos, cfg, "RED-03", _evidencia(r, f"({d['metodo']})"), [r], d["origen"])
+        if d["bytes"] >= umbrales["bytes_exfiltracion"]:
+            _marcar(hallazgos, cfg, "RED-05", _evidencia(r, f"({d['bytes']} bytes)"), [r], d["origen"])
+        if ipaddress.ip_address(d["destino"]) not in red_esperada:
+            _marcar(hallazgos, cfg, "RED-07", _evidencia(r, f"(destino {d['destino']})"), [r], d["origen"])
+        # se compara en minusculas: /etc/CRON.d tambien es un indicador de cron
+        for palabra, tipo in listas["rutas_persistencia"].items():
+            if palabra.lower() in d["ruta"].lower():
+                _marcar(hallazgos, cfg, "PER-01", _evidencia(r, f"(ruta con '{palabra}')"), [r],
+                        d["origen"], extra={"tipo": tipo, "destino": d["destino"]})
                 break
 
-    # Regla 4: segunda parte, revisa cuantos puertos toco cada IP
-    for ip in puertos_por_origen:
-        cantidad = len(puertos_por_origen[ip])
-        if cantidad >= UMBRAL_ESCANEO:
-            evidencia = ip + " envio SYN a " + str(cantidad) + " puertos: " + str(puertos_por_origen[ip])
-            hallazgos.append(crear_hallazgo("Posible escaneo de puertos", "ALTA", evidencia))
+    # RED-04: SYN sin ACK a varios puertos, mismo origen y destino, en 60 s
+    syn = {}
+    for r in registros:
+        d = r["datos"]
+        if "S" in d["flags"] and "A" not in d["flags"]:
+            syn.setdefault((d["origen"], d["destino"]), []).append(
+                {"tiempo": d["fecha"], "puerto": d["puerto"], "registro": r})
+    for (origen, destino), eventos in syn.items():
+        grupos = buscar_rafagas(eventos, umbrales["ventana_escaneo_s"], umbrales["puertos_escaneo"],
+                                lambda e: e["puerto"])
+        for grupo in grupos:
+            regs = [e["registro"] for e in grupo]
+            puertos = sorted({e["puerto"] for e in grupo})
+            segundos = (grupo[-1]["tiempo"] - grupo[0]["tiempo"]).total_seconds()
+            texto = (f"{origen} envio SYN a {len(puertos)} puertos de {destino} {puertos} "
+                     f"en {segundos:.0f} s ({_rango(regs)})")
+            _marcar(hallazgos, cfg, "RED-04", texto, regs, origen)
+
+    # RED-06: POST repetidos a una ruta de login, mismo origen y destino, en 120 s.
+    # La ruta se compara sin los parametros (?next=/...) y en minusculas.
+    rutas_login = [ruta.lower() for ruta in listas["rutas_login"]]
+    intentos = {}
+    for r in registros:
+        d = r["datos"]
+        ruta_sin_parametros = d["ruta"].split("?")[0].lower()
+        if d["metodo"].upper() == "POST" and ruta_sin_parametros in rutas_login:
+            intentos.setdefault((d["origen"], d["destino"]), []).append(
+                {"tiempo": d["fecha"], "linea": r["linea"], "registro": r})
+    for (origen, destino), eventos in intentos.items():
+        grupos = buscar_rafagas(eventos, umbrales["ventana_login_s"], umbrales["intentos_login"],
+                                lambda e: e["linea"])
+        for grupo in grupos:
+            regs = [e["registro"] for e in grupo]
+            segundos = (grupo[-1]["tiempo"] - grupo[0]["tiempo"]).total_seconds()
+            texto = f"{origen} hizo {len(regs)} POST a login de {destino} en {segundos:.0f} s ({_rango(regs)})"
+            _marcar(hallazgos, cfg, "RED-06", texto, regs, origen)
 
     return hallazgos
-
-
-def contar_por_severidad(hallazgos):
-    """Cuenta cuantos hallazgos hay de cada severidad"""
-    conteo = {}
-    for h in hallazgos:
-        if h["severidad"] not in conteo:
-            conteo[h["severidad"]] = 0
-        conteo[h["severidad"]] = conteo[h["severidad"]] + 1
-    return conteo
-
-
-def crear_reporte(registros, hallazgos):
-    """Devuelve las lineas de texto del reporte del analisis de red"""
-    lineas = []
-    lineas.append("=== ANALISIS TCP/HTTP Y PERSISTENCIA ===")
-    lineas.append("Registros analizados: " + str(len(registros)))
-    lineas.append("Hallazgos: " + str(len(hallazgos)))
-
-    conteo = contar_por_severidad(hallazgos)
-    for severidad in conteo:
-        lineas.append("  Severidad " + severidad + ": " + str(conteo[severidad]))
-
-    for h in hallazgos:
-        lineas.append("- [" + h["severidad"] + "] " + h["regla"])
-        lineas.append("    Evidencia: " + h["evidencia"])
-
-    return lineas

@@ -1,0 +1,57 @@
+{
+  "rutas": {
+    "salida": "output",
+    "artefactos": "data/artefactos",
+    "contrasenas": "data/contrasenas",
+    "linea_base": "output/linea_base.txt",
+    "clave_hmac": "~/.cyberguard/clave_hmac.key"
+  },
+  "riesgo": {
+    "pesos_nivel": {"informativo": 1, "sospechoso": 4, "critico": 10},
+    "puntaje_referencia": 600,
+    "factor_reglas_distintas": 0.25,
+    "niveles_globales": {"BAJO": 0, "MEDIO": 25, "ALTO": 50, "CRITICO": 75}
+  },
+  "umbrales": {
+    "ventana_escaneo_s": 60,
+    "puertos_escaneo": 5,
+    "bytes_exfiltracion": 1000000,
+    "ventana_login_s": 120,
+    "intentos_login": 5,
+    "red_esperada": "10.0.0.0/24",
+    "longitud_clave": 12,
+    "tipos_clave": 3
+  },
+  "listas": {
+    "puertos_inseguros": {"21": "FTP", "23": "Telnet", "110": "POP3", "143": "IMAP"},
+    "puertos_http": [80, 8080],
+    "metodos_inseguros": ["PUT", "DELETE", "TRACE", "CONNECT"],
+    "rutas_login": ["/login", "/api/auth", "/wp-login.php"],
+    "rutas_persistencia": {"authorized_keys": "authorized_keys", "cron": "crontab", "systemd": "systemd", "bashrc": "bashrc"},
+    "firmas_carga": ["<script", "javascript:", "onerror=", "' or '1'='1", "' or 1=1", "union select", "../", "..\\", ";cat ", "; cat ", "| nc ", "$("],
+    "patrones_artefacto": ["/tmp/", "curl ", "| bash", "| sh"],
+    "llaves_conocidas": ["admin@lab", "respaldo@lab"]
+  },
+  "reglas": {
+    "RED-01": {"nombre": "Puerto inseguro (FTP, Telnet, POP3, IMAP)", "fuente": "red", "nivel": "sospechoso", "peso": 2, "recomendacion": "Cambiar el servicio por una version cifrada (SFTP, SSH, POP3S, IMAPS).", "activa": true},
+    "RED-02": {"nombre": "HTTP sin cifrar", "fuente": "red", "nivel": "informativo", "peso": 1, "recomendacion": "Registrar y, si es posible, usar HTTPS.", "activa": true},
+    "RED-03": {"nombre": "Metodo HTTP inseguro (PUT, DELETE, TRACE, CONNECT)", "fuente": "red", "nivel": "sospechoso", "peso": 2, "recomendacion": "Confirmar que el metodo es legitimo y restringirlo en el servidor.", "activa": true},
+    "RED-04": {"nombre": "Posible escaneo de puertos (5 o mas puertos en 60 s)", "fuente": "red", "nivel": "critico", "peso": 2, "recomendacion": "Bloquear la IP origen y revisar que servicios quedaron expuestos.", "activa": true},
+    "RED-05": {"nombre": "Posible exfiltracion (1 000 000 bytes o mas)", "fuente": "red", "nivel": "critico", "peso": 3, "recomendacion": "Revisar el destino y el contenido transferido; bloquear si no es esperado.", "activa": true},
+    "RED-06": {"nombre": "Intentos repetidos de login (5 o mas POST en 120 s)", "fuente": "red", "nivel": "critico", "peso": 2, "recomendacion": "Aplicar bloqueo temporal y revisar si la cuenta esta comprometida.", "activa": true},
+    "RED-07": {"nombre": "Destino fuera de la red esperada (10.0.0.0/24)", "fuente": "red", "nivel": "sospechoso", "peso": 2, "recomendacion": "Verificar si el destino es legitimo y documentarlo.", "activa": true},
+    "PER-01": {"nombre": "Indicador de persistencia en la ruta (requiere revision)", "fuente": "persistencia", "nivel": "sospechoso", "peso": 2, "recomendacion": "Revisar manualmente. El indicador no confirma una instalacion.", "activa": true},
+    "PER-02": {"nombre": "Artefacto de configuracion con patron sospechoso", "fuente": "artefactos", "nivel": "sospechoso", "peso": 2, "recomendacion": "Revisar la linea y eliminarla si no es legitima.", "activa": true},
+    "PER-03": {"nombre": "Llave SSH no reconocida en authorized_keys", "fuente": "artefactos", "nivel": "sospechoso", "peso": 2, "recomendacion": "Confirmar con el administrador si la llave es valida; si no, retirarla.", "activa": true},
+    "PER-04": {"nombre": "Indicador corroborado por un artefacto del mismo tipo y equipo", "fuente": "persistencia", "nivel": "critico", "peso": 3, "recomendacion": "Validar manualmente y revisar el equipo afectado de inmediato.", "activa": true},
+    "PAT-01": {"nombre": "Patron de carga simulada (XSS, SQLi, recorrido, comandos)", "fuente": "patrones", "nivel": "critico", "peso": 2, "recomendacion": "Validar el parametro de entrada y sanitizarlo en el servidor.", "activa": true},
+    "PWD-01": {"nombre": "Contrasena con menos de 12 caracteres", "fuente": "contrasenas", "nivel": "sospechoso", "peso": 1, "recomendacion": "Usar al menos 12 caracteres.", "activa": true},
+    "PWD-02": {"nombre": "Contrasena con menos de 3 tipos de caracteres", "fuente": "contrasenas", "nivel": "sospechoso", "peso": 1, "recomendacion": "Combinar mayusculas, minusculas, numeros y simbolos.", "activa": true},
+    "PWD-03": {"nombre": "Contrasena comun o variante de una palabra del diccionario", "fuente": "contrasenas", "nivel": "critico", "peso": 2, "recomendacion": "Cambiar la contrasena de inmediato.", "activa": true},
+    "PWD-04": {"nombre": "Contrasena reutilizada en varias cuentas", "fuente": "contrasenas", "nivel": "sospechoso", "peso": 2, "recomendacion": "Usar una contrasena distinta por cuenta.", "activa": true},
+    "PWD-05": {"nombre": "Contrasena que contiene el nombre de usuario", "fuente": "contrasenas", "nivel": "sospechoso", "peso": 1, "recomendacion": "No usar el nombre de usuario dentro de la contrasena.", "activa": true},
+    "PWD-06": {"nombre": "Hash de laboratorio que coincide con el diccionario", "fuente": "contrasenas", "nivel": "critico", "peso": 2, "recomendacion": "Cambiar la contrasena asociada al hash.", "activa": true},
+    "INT-01": {"nombre": "Archivo de evidencia modificado", "fuente": "integridad", "nivel": "critico", "peso": 3, "recomendacion": "Investigar el cambio y restaurar la evidencia original.", "activa": true},
+    "INT-02": {"nombre": "Linea base de hashes alterada o ilegible", "fuente": "integridad", "nivel": "critico", "peso": 3, "recomendacion": "Revisar quien modifico la linea base y regenerarla desde una fuente confiable.", "activa": true}
+  }
+}

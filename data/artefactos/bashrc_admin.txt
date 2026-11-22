@@ -1,0 +1,3 @@
+# .bashrc de admin (simulado)
+alias ll='ls -l'
+export PATH="$PATH:$HOME/bin"

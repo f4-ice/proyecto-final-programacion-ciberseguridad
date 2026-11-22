@@ -1,2 +1,2 @@
-# No se necesitan librerias externas.
-# El programa usa solamente la libreria estandar de Python 3.
+# CyberGuard Analyzer usa solo la biblioteca estandar de Python 3.10 o superior.
+# No hay dependencias externas que instalar.

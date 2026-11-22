@@ -1,0 +1,5 @@
+archivo,tipo,equipo
+crontab_root.txt,crontab,10.0.0.8
+authorized_keys_admin.txt,authorized_keys,10.0.0.8
+actualizador.service,systemd,10.0.0.8
+bashrc_admin.txt,bashrc,10.0.0.8

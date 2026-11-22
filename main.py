@@ -1,182 +1,208 @@
-# main.py
-# Programa principal de CyberGuard Analyzer: muestra el menu, llama a los
-# otros modulos y guarda el resultado en un reporte .txt dentro de la carpeta output.
+"""CyberGuard Analyzer: menu de linea de comandos.
 
-import os
+Uso:
+    python main.py                        menu interactivo
+    python main.py input/trafico_laboratorio.csv --completo    analisis completo sin menu
+"""
 import sys
-from datetime import datetime
+from pathlib import Path
 
+import configuracion
+import hardening_audit
 import ingestion
 import integrity
 import network_analyzer
+import password_audit
+import payload_analyzer
+import reporting
+import risk_engine
 import validation
 
-# ----- Configuracion -----
-CARPETA_PROYECTO = os.path.dirname(os.path.abspath(__file__))
-CARPETA_ENTRADA = os.path.join(CARPETA_PROYECTO, "input")
-CARPETA_SALIDA = os.path.join(CARPETA_PROYECTO, "output")
+RAIZ = Path(__file__).resolve().parent
+RUTA_PREDETERMINADA = "input/trafico_laboratorio.csv"
+MENU = {
+    "1": "Ingesta y validacion de eventos",
+    "2": "Integridad de la evidencia (HMAC)",
+    "3": "Analisis de trafico de red",
+    "4": "Patrones de carga simulada",
+    "5": "Persistencia y artefactos",
+    "6": "Auditoria de contrasenas",
+    "7": "Analisis completo y reporte consolidado",
+    "8": "Salir",
+}
 
 
-def mostrar_titulo():
-    print(
-        r"""
-  ____      _                ____                     _
- / ___|   _| |__   ___ _ __ / ___|_   _  __ _ _ __ __| |
-| |  | | | | '_ \ / _ \ '__| |  _| | | |/ _` | '__/ _` |
-| |__| |_| | |_) |  __/ |  | |_| | |_| | (_| | | | (_| |
- \____\__, |_.__/ \___|_|   \____|\__,_|\__,_|_|  \__,_|
-      |___/
-
-    _                _
-   / \   _ __   __ _| |_   _ _______ _ __
-  / _ \ | '_ \ / _` | | | | |_  / _ \ '__|
- / ___ \| | | | (_| | | |_| |/ /  __/ |
-/_/   \_\_| |_|\__,_|_|\__, /___\___|_|
-                       |___/
-"""
-    )
+def resolver_ruta(texto):
+    ruta = Path(texto)
+    return ruta if ruta.exists() else RAIZ / texto
 
 
-def pedir_archivo():
-    """Pide la ruta del archivo. Si solo se escribe el nombre, se busca en la carpeta input"""
-    ruta = input("[+] ingresa el path al archivo .txt o .csv: ")
-    ruta = ruta.strip().strip('"').strip("'")
+def cargar_validos(ruta):
+    """Devuelve (validos, errores). Los errores son lineas malformadas o con datos invalidos."""
+    registros, malformadas = ingestion.leer_eventos(ruta)
+    validos, con_error = validation.validar_registros(registros)
+    return validos, malformadas + con_error
 
-    if not os.path.exists(ruta) and os.path.exists(os.path.join(CARPETA_ENTRADA, ruta)):
-        ruta = os.path.join(CARPETA_ENTRADA, ruta)
 
-    return ruta
+def describir_errores(errores_eventos):
+    """Convierte las lineas con error de ingesta o validacion en textos para el reporte."""
+    return [f"Linea {e['linea']}: {'; '.join(e['errores'])}" for e in errores_eventos]
+
+
+def mostrar_errores(errores):
+    """Muestra los errores controlados de los modulos (archivos faltantes, lineas raras...)."""
+    for error in errores:
+        print(f"[!] {error}")
+
+
+def guardar_analisis(cfg, nombre, origen, hallazgos, validos, con_json=False, errores=None):
+    hallazgos = risk_engine.numerar(hallazgos)
+    puntuacion = risk_engine.puntuar(hallazgos, cfg)
+    niveles = risk_engine.clasificar_eventos(validos, hallazgos)
+    rutas = reporting.guardar(cfg, nombre, origen, hallazgos, puntuacion, niveles, con_json, errores)
+    print(f"[+] indice de riesgo: {puntuacion['indice']}/100 ({puntuacion['nivel_global']})")
+    print(f"[+] hallazgos: {len(hallazgos)}  IP prioritaria: {puntuacion['ip_prioritaria'] or 'ninguna'}")
+    for ruta in rutas:
+        print(f"[+] reporte guardado en {ruta}")
+
+
+def opcion_ingesta(cfg, ruta):
+    registros, malformadas = ingestion.leer_eventos(ruta)
+    validos, con_error = validation.validar_registros(registros)
+    errores = malformadas + con_error
+    lineas = [
+        f"Archivo : {ruta}",
+        f"Leidos  : {len(registros) + len(malformadas)}",
+        f"Validos : {len(validos)}",
+        f"Con error: {len(errores)}",
+        "",
+    ]
+    lineas += describir_errores(errores)
+    # avisos: campos con caracteres de control o < >. Se muestra la copia limpia, pero el
+    # analisis sigue usando el valor original para no perder indicadores.
+    avisos = [(r["linea"], campo, limpia) for r in registros
+              for campo, limpia in validation.campos_con_caracteres_no_permitidos(r)]
+    lineas += ["", f"Campos con caracteres no permitidos: {len(avisos)}"]
+    lineas += [f"Linea {n}: campo '{campo}', copia limpia: {limpia} (el original se conserva)"
+               for n, campo, limpia in avisos]
+    ruta_reporte = reporting.guardar_lineas(cfg, "ingesta", lineas)
+    print("\n".join(lineas))
+    print(f"[+] reporte guardado en {ruta_reporte}")
+
+
+def opcion_integridad(cfg, ruta):
+    resultado = integrity.verificar(ruta, cfg)
+    lineas = [f"Archivo : {ruta}", f"Estado  : {resultado['estado']}", f"Detalle : {resultado['detalle']}"]
+    ruta_reporte = reporting.guardar_lineas(cfg, "integridad", lineas)
+    print("\n".join(lineas))
+    print(f"[+] reporte guardado en {ruta_reporte}")
+
+
+def opcion_red(cfg, ruta):
+    validos, _ = cargar_validos(ruta)
+    hallazgos = network_analyzer.analizar(validos, cfg)
+    guardar_analisis(cfg, "trafico_red", ruta, hallazgos, validos)
+
+
+def opcion_patrones(cfg, ruta):
+    validos, _ = cargar_validos(ruta)
+    hallazgos = payload_analyzer.analizar(validos, cfg)
+    guardar_analisis(cfg, "patrones", ruta, hallazgos, validos)
+
+
+def opcion_persistencia(cfg, ruta):
+    validos, _ = cargar_validos(ruta)
+    indicadores = [h for h in network_analyzer.analizar(validos, cfg) if h["regla"] == "PER-01"]
+    errores = []
+    artefactos, revisados = hardening_audit.auditar_artefactos(cfg, errores=errores)
+    corroborados = hardening_audit.corroborar(indicadores, artefactos, cfg)
+    print(f"[+] artefactos revisados: {revisados}")
+    mostrar_errores(errores)
+    hallazgos = indicadores + artefactos + corroborados
+    guardar_analisis(cfg, "persistencia", ruta, hallazgos, validos, errores=errores)
+
+
+def opcion_contrasenas(cfg, ruta):
+    errores = []
+    hallazgos = password_audit.auditar(cfg, errores=errores)
+    mostrar_errores(errores)
+    guardar_analisis(cfg, "contrasenas", "data/contrasenas", hallazgos, [], errores=errores)
+
+
+def analisis_completo(cfg, ruta):
+    validos, errores_eventos = cargar_validos(ruta)
+    errores_modulos = []
+    hallazgos = list(integrity.verificar(ruta, cfg)["hallazgos"])
+    red = network_analyzer.analizar(validos, cfg)
+    hallazgos += red
+    hallazgos += payload_analyzer.analizar(validos, cfg)
+    artefactos, _ = hardening_audit.auditar_artefactos(cfg, errores=errores_modulos)
+    indicadores = [h for h in red if h["regla"] == "PER-01"]
+    hallazgos += artefactos + hardening_audit.corroborar(indicadores, artefactos, cfg)
+    hallazgos += password_audit.auditar(cfg, errores=errores_modulos)
+    print(f"[+] eventos con error de formato o validacion: {len(errores_eventos)}")
+    mostrar_errores(errores_modulos)
+    errores = describir_errores(errores_eventos) + errores_modulos
+    guardar_analisis(cfg, f"consolidado_{Path(ruta).stem}", ruta, hallazgos, validos,
+                     con_json=True, errores=errores)
+
+
+ACCIONES = {
+    "1": opcion_ingesta,
+    "2": opcion_integridad,
+    "3": opcion_red,
+    "4": opcion_patrones,
+    "5": opcion_persistencia,
+    "6": opcion_contrasenas,
+    "7": analisis_completo,
+}
 
 
 def mostrar_menu():
-    print()
-    print("[+] menu")
-    print("[1] Ingesta: leer el archivo y controlar errores de entrada")
-    print("[2] Validacion: sanitizar y validar los campos de cada registro")
-    print("[3] Integridad: calcular y comparar el hash SHA-256")
-    print("[4] Analisis TCP/HTTP y persistencia")
-    print("[5] Analisis completo (todo lo anterior)")
-    print("[6] Cambiar de archivo")
-    print("[7] Salir")
-    print()
-
-
-def opcion_ingesta(ruta):
-    registros, errores, avisos = ingestion.leer_eventos(ruta)
-    return ingestion.crear_reporte(ruta, registros, errores, avisos)
-
-
-def opcion_validacion(ruta):
-    registros, errores, avisos = ingestion.leer_eventos(ruta)
-    if len(registros) == 0:
-        lineas = ["=== VALIDACION DE REGISTROS ===", "  [!] No hay registros para validar"]
-        for error in errores:
-            lineas.append("  [!] " + error)
-        return lineas
-    validos, errores_validacion = validation.validar_registros(registros)
-    return validation.crear_reporte(validos, errores_validacion)
-
-
-def opcion_integridad(ruta):
-    return integrity.crear_reporte(ruta)
-
-
-def opcion_red(ruta):
-    registros, errores, avisos = ingestion.leer_eventos(ruta)
-    validos, errores_validacion = validation.validar_registros(registros)
-    if len(validos) == 0:
-        return ["=== ANALISIS TCP/HTTP Y PERSISTENCIA ===", "  [!] No hay registros validos para analizar"]
-    hallazgos = network_analyzer.analizar(validos)
-    return network_analyzer.crear_reporte(validos, hallazgos)
-
-
-def opcion_completa(ruta):
-    lineas = []
-    lineas = lineas + opcion_ingesta(ruta) + [""]
-    lineas = lineas + opcion_validacion(ruta) + [""]
-    lineas = lineas + opcion_integridad(ruta) + [""]
-    lineas = lineas + opcion_red(ruta)
-    return lineas
-
-
-def guardar_reporte(ruta, lineas):
-    """Guarda las lineas en output/reporte_<nombre del archivo>.txt y devuelve la ruta del reporte"""
-    nombre = os.path.splitext(os.path.basename(ruta))[0]
-    if nombre == "":
-        nombre = "sin_nombre"
-    ruta_reporte = os.path.join(CARPETA_SALIDA, "reporte_" + nombre + ".txt")
-    fecha = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-
-    try:
-        os.makedirs(CARPETA_SALIDA, exist_ok=True)
-        archivo = open(ruta_reporte, "w", encoding="utf-8")
-        archivo.write("CyberGuard Analyzer - Reporte de analisis\n")
-        archivo.write("Fecha del analisis: " + fecha + "\n")
-        archivo.write("Archivo analizado: " + ruta + "\n")
-        archivo.write("=" * 50 + "\n\n")
-        for linea in lineas:
-            archivo.write(linea + "\n")
-        archivo.close()
-    except OSError as error:
-        print("[!] No se pudo guardar el reporte: " + str(error))
-        return ""
-
-    return ruta_reporte
+    print("\n[+] menu")
+    for numero, nombre in MENU.items():
+        print(f"[{numero}] {nombre}")
 
 
 def main():
-    mostrar_titulo()
+    try:
+        cfg = configuracion.cargar()
+    except configuracion.ErrorConfiguracion as error:
+        print(f"[!] configuracion invalida: {error}")
+        sys.exit(1)
 
-    # tambien se puede pasar el archivo al ejecutar: python main.py input/eventos_prueba.txt
-    if len(sys.argv) > 1:
-        ruta = sys.argv[1]
-    else:
-        ruta = pedir_archivo()
-    print("[+] archivo recibido: " + ruta)
+    argumentos = sys.argv[1:]
+    if "--completo" in argumentos:
+        texto = next((a for a in argumentos if a != "--completo"), RUTA_PREDETERMINADA)
+        try:
+            analisis_completo(cfg, resolver_ruta(texto))
+        except Exception as error:
+            print(f"[!] error: {error}")
+            sys.exit(1)
+        return
 
-    opciones = {
-        "1": opcion_ingesta,
-        "2": opcion_validacion,
-        "3": opcion_integridad,
-        "4": opcion_red,
-        "5": opcion_completa,
-    }
+    texto = input(f"[+] ruta del archivo de eventos [{RUTA_PREDETERMINADA}]: ").strip()
+    ruta = resolver_ruta(texto or RUTA_PREDETERMINADA)
+    print(f"[+] archivo recibido: {ruta}")
 
     while True:
         mostrar_menu()
         opcion = input("[+] elige una opcion: ").strip()
-
-        if opcion == "7":
+        if opcion == "8":
             print("[+] salida")
             break
-
-        if opcion == "6":
-            ruta = pedir_archivo()
-            print("[+] archivo recibido: " + ruta)
-            continue
-
-        if opcion not in opciones:
+        if opcion not in ACCIONES:
             print("[!] opcion no valida")
             continue
-
-        # el try evita que un error inesperado cierre todo el programa
         try:
-            lineas = opciones[opcion](ruta)
-        except Exception as error:
-            lineas = ["  [!] Error inesperado: " + str(error)]
-
-        print()
-        for linea in lineas:
-            print(linea)
-
-        ruta_reporte = guardar_reporte(ruta, lineas)
-        if ruta_reporte != "":
-            print()
-            print("[+] reporte guardado en: " + ruta_reporte)
+            ACCIONES[opcion](cfg, ruta)
+        except Exception as error:  # el menu no debe caerse por un error de un modulo
+            print(f"[!] error: {error}")
 
 
 if __name__ == "__main__":
     try:
         main()
     except (KeyboardInterrupt, EOFError):
+        # Ctrl+C o fin de la entrada: se cierra sin mostrar un traceback
         print("\n[+] programa cerrado por el usuario")

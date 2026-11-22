@@ -1,140 +1,99 @@
-# ingestion.py
-# Lee el archivo de eventos (.txt o .csv), lo separa en registros
-# y controla los errores de entrada (archivo inexistente, vacio, lineas malformadas...)
+"""Lectura del archivo de eventos: .txt separado por | o .csv separado por coma.
 
-import os
+Como funciona:
+  1. Revisa el archivo antes de leerlo (que exista, que sea un archivo y no una carpeta,
+     que la extension sea .txt o .csv, que no este vacio y que no pase de 5 MB).
+  2. Salta los comentarios (#) y las lineas vacias del inicio y toma la primera linea
+     con datos como encabezado.
+  3. Acepta dos formatos de encabezado:
+       - el formato actual de 9 columnas (fecha, origen, destino, puerto, ...)
+       - el formato del Avance 1 de 10 columnas (fecha, ip_origen, ip_destino,
+         puerto_origen, puerto_destino, ...). Asi el archivo que reviso el profesor
+         en el Avance 1 se puede seguir analizando.
+  4. Separa cada linea con csv.reader (respeta los campos entre comillas) y guarda el
+     valor ORIGINAL de cada campo y la linea completa, sin modificarlos.
+"""
+import csv
+from pathlib import Path
 
-import validation
+from validation import CAMPOS
 
-# ----- Configuracion -----
-EXTENSIONES_PERMITIDAS = [".txt", ".csv"]
-TAMANO_MAXIMO = 5 * 1024 * 1024   # 5 MB
-LARGO_MAXIMO_LINEA = 1000
-SEPARADOR_TXT = "|"
-SEPARADOR_CSV = ","
-COLUMNAS = ["fecha", "ip_origen", "ip_destino", "puerto_origen", "puerto_destino",
-            "protocolo", "flags", "metodo", "ruta", "bytes"]
+SEPARADORES = {".txt": "|", ".csv": ","}
+TAMANO_MAXIMO = 5 * 1024 * 1024  # 5 MB
 
-
-def revisar_archivo(ruta):
-    """Revisa el archivo antes de leerlo. Devuelve un mensaje de error o "" si esta bien"""
-    if ruta == "":
-        return "No se indico ningun archivo"
-
-    if not os.path.exists(ruta):
-        return "El archivo no existe: " + ruta
-
-    if not os.path.isfile(ruta):
-        return "La ruta no es un archivo: " + ruta
-
-    extension = os.path.splitext(ruta)[1].lower()
-    if extension not in EXTENSIONES_PERMITIDAS:
-        return "Extension no permitida '" + extension + "'. Solo se aceptan archivos .txt o .csv"
-
-    tamano = os.path.getsize(ruta)
-    if tamano == 0:
-        return "El archivo esta vacio: " + ruta
-    if tamano > TAMANO_MAXIMO:
-        return "El archivo es demasiado grande (maximo " + str(TAMANO_MAXIMO) + " bytes)"
-
-    return ""
+# Encabezado del Avance 1 y, para cada campo actual, la columna de donde se toma
+CAMPOS_AVANCE1 = ["fecha", "ip_origen", "ip_destino", "puerto_origen", "puerto_destino",
+                  "protocolo", "flags", "metodo", "ruta", "bytes"]
+COLUMNAS_AVANCE1 = [0, 1, 2, 4, 5, 6, 7, 8, 9]  # se omite puerto_origen (columna 3)
 
 
-def obtener_separador(ruta):
-    """Los .csv se separan con coma y los .txt con |"""
-    if ruta.lower().endswith(".csv"):
-        return SEPARADOR_CSV
-    return SEPARADOR_TXT
+class ErrorIngesta(Exception):
+    pass
 
 
-def leer_eventos(ruta):
-    """Lee el archivo y devuelve tres listas: registros, errores y avisos de sanitizacion"""
-    registros = []
-    errores = []
-    avisos = []
+def es_comentario_o_vacia(linea):
+    """True si la linea esta vacia o es un comentario (aunque tenga espacios antes del #)."""
+    return not linea.strip() or linea.lstrip().startswith("#")
 
-    mensaje = revisar_archivo(ruta)
-    if mensaje != "":
-        errores.append(mensaje)
-        return registros, errores, avisos
 
+def separar(linea, separador):
+    """Separa UNA linea con csv.reader. csv.reader entiende las comillas: "a,b" es un campo."""
     try:
-        archivo = open(ruta, "r", encoding="utf-8")
-        lineas = archivo.readlines()
-        archivo.close()
+        return next(csv.reader([linea], delimiter=separador))
+    except csv.Error as error:
+        raise ErrorIngesta(f"no se pudo separar la linea en campos: {error}")
+
+
+def leer_eventos(ruta, tamano_maximo=TAMANO_MAXIMO):
+    """Devuelve (registros, malformadas). Cada registro guarda los valores originales."""
+    ruta = Path(ruta)
+    if not ruta.exists():
+        raise ErrorIngesta(f"El archivo no existe: {ruta}")
+    if not ruta.is_file():
+        raise ErrorIngesta(f"La ruta no es un archivo: {ruta}")
+    if ruta.suffix.lower() not in SEPARADORES:
+        raise ErrorIngesta(f"Extension no permitida: {ruta.suffix}")
+    if ruta.stat().st_size > tamano_maximo:
+        raise ErrorIngesta(f"El archivo pasa del limite de {tamano_maximo} bytes")
+    try:
+        # utf-8-sig quita la marca BOM que agrega Excel al inicio de los .csv
+        lineas = ruta.read_text(encoding="utf-8-sig").splitlines()
     except UnicodeDecodeError:
-        errores.append("El archivo no es de texto (no se pudo leer como UTF-8)")
-        return registros, errores, avisos
+        raise ErrorIngesta("El archivo no es texto (posible binario)")
     except OSError as error:
-        errores.append("No se pudo abrir el archivo: " + str(error))
-        return registros, errores, avisos
+        raise ErrorIngesta(f"No se pudo leer el archivo: {error}")
 
-    separador = obtener_separador(ruta)
-    encabezado_leido = False
-    numero_linea = 0
+    # el encabezado es la primera linea que no es comentario ni esta vacia
+    datos = [(numero, linea) for numero, linea in enumerate(lineas, start=1)
+             if not es_comentario_o_vacia(linea)]
+    if not datos:
+        raise ErrorIngesta("El archivo esta vacio")
 
-    for linea in lineas:
-        numero_linea = numero_linea + 1
-        linea = linea.strip()
+    separador = SEPARADORES[ruta.suffix.lower()]
+    numero_encabezado, texto_encabezado = datos[0]
+    encabezado = [c.strip().lower() for c in separar(texto_encabezado, separador)]
+    if encabezado == CAMPOS:
+        columnas = list(range(len(CAMPOS)))
+    elif encabezado == CAMPOS_AVANCE1:
+        columnas = COLUMNAS_AVANCE1
+    else:
+        raise ErrorIngesta("Encabezado incorrecto. Se esperaba: " + separador.join(CAMPOS))
 
-        # se ignoran las lineas vacias y los comentarios
-        if linea == "" or linea.startswith("#"):
+    registros, malformadas = [], []
+    for numero, linea in datos[1:]:
+        try:
+            campos = separar(linea, separador)
+        except ErrorIngesta as error:
+            malformadas.append({"linea": numero, "texto_original": linea, "errores": [str(error)]})
             continue
-
-        if len(linea) > LARGO_MAXIMO_LINEA:
-            errores.append("Linea " + str(numero_linea) + ": la linea es demasiado larga")
+        if len(campos) != len(encabezado):
+            malformadas.append({
+                "linea": numero,
+                "texto_original": linea,
+                "errores": [f"se esperaban {len(encabezado)} campos y hay {len(campos)}"],
+            })
             continue
-
-        partes = linea.split(separador)
-
-        # la primera linea con datos es el encabezado y tiene que ser igual a COLUMNAS
-        if not encabezado_leido:
-            encabezado = []
-            for parte in partes:
-                encabezado.append(parte.strip().lower())
-            if encabezado != COLUMNAS:
-                errores.append("Formato incorrecto: el encabezado tiene que ser "
-                               + separador.join(COLUMNAS))
-                return registros, errores, avisos
-            encabezado_leido = True
-            continue
-
-        if len(partes) != len(COLUMNAS):
-            errores.append("Linea " + str(numero_linea) + ": tiene " + str(len(partes))
-                           + " campos y se esperaban " + str(len(COLUMNAS)))
-            continue
-
-        # armar el registro y limpiar cada campo
-        registro = {"linea": numero_linea}
-        for i in range(len(COLUMNAS)):
-            original = partes[i].strip()
-            limpio = validation.limpiar_texto(original)
-            if limpio != original:
-                avisos.append("Linea " + str(numero_linea) + ": se limpiaron caracteres no permitidos en '"
-                              + COLUMNAS[i] + "' -> " + limpio)
-            registro[COLUMNAS[i]] = limpio
-
-        registros.append(registro)
-
-    if not encabezado_leido:
-        errores.append("El archivo no tiene datos, solo comentarios o lineas vacias")
-
-    return registros, errores, avisos
-
-
-def crear_reporte(ruta, registros, errores, avisos):
-    """Devuelve las lineas de texto del reporte de ingesta"""
-    lineas = []
-    lineas.append("=== INGESTA DEL ARCHIVO ===")
-    lineas.append("Archivo: " + ruta)
-    lineas.append("Registros leidos: " + str(len(registros)))
-    lineas.append("Errores de entrada: " + str(len(errores)))
-
-    for error in errores:
-        lineas.append("  [!] " + error)
-
-    lineas.append("Campos sanitizados: " + str(len(avisos)))
-    for aviso in avisos:
-        lineas.append("  [*] " + aviso)
-
-    return lineas
+        # "originales" siempre queda en el orden de CAMPOS, sin modificar ningun valor
+        originales = [campos[i] for i in columnas]
+        registros.append({"linea": numero, "texto_original": linea, "originales": originales})
+    return registros, malformadas
