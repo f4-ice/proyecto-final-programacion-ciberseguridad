@@ -1,7 +1,7 @@
 REPORTE DE ANALISIS - CYBERGUARD ANALYZER
 ==================================================
 Archivo analizado : input/trafico_laboratorio.csv
-Fecha de analisis : 2026-11-22 17:32:11
+Fecha de analisis : 2026-11-22 17:45:28
 
 1. RESUMEN EJECUTIVO
 Indice de riesgo  : 81/100 (CRITICO)
