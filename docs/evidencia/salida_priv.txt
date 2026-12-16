@@ -1,0 +1,35 @@
+[+] ruta del archivo de eventos [input/trafico_laboratorio.csv]: [+] archivo recibido: input/trafico_laboratorio.csv
+
+[+] menu
+[1] Ingesta y validacion de eventos
+[2] Integridad de la evidencia (HMAC)
+[3] Analisis de trafico de red
+[4] Patrones de carga simulada
+[5] Persistencia y artefactos
+[6] Auditoria de contrasenas
+[7] Analisis completo, reporte final y cifrado
+[8] Deteccion de evasion (codificacion y ofuscacion)
+[9] Auditoria de privilegios
+[10] Cifrar el reporte final
+[11] Descifrar el reporte final
+[0] Salir
+[+] elige una opcion: [!] permisos.csv linea 16: modo no valido '9755'
+[!] permisos.csv linea 17: se esperaban 4 columnas y hay 3
+[+] indice de riesgo: 21/100 (BAJO)
+[+] hallazgos: 9  IP prioritaria: ninguna
+[+] reporte guardado en output/reporte_privilegios.txt
+
+[+] menu
+[1] Ingesta y validacion de eventos
+[2] Integridad de la evidencia (HMAC)
+[3] Analisis de trafico de red
+[4] Patrones de carga simulada
+[5] Persistencia y artefactos
+[6] Auditoria de contrasenas
+[7] Analisis completo, reporte final y cifrado
+[8] Deteccion de evasion (codificacion y ofuscacion)
+[9] Auditoria de privilegios
+[10] Cifrar el reporte final
+[11] Descifrar el reporte final
+[0] Salir
+[+] elige una opcion: [+] salida

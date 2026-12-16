@@ -1,0 +1,14 @@
+$ (RED-01 peso = -2) python3 main.py
+[!] configuracion invalida: 'RED-01.peso' esta fuera de rango: -2 (se permite de 1 a 10)
+$ (RED-01 peso = "2") python3 main.py
+[!] configuracion invalida: 'RED-01.peso' tiene que ser un numero y se recibio str: '2'
+$ (RED-01 peso = true) python3 main.py
+[!] configuracion invalida: 'RED-01.peso' tiene que ser un numero y se recibio bool: True
+$ (RED-01 peso = 2.5) python3 main.py
+[!] configuracion invalida: 'RED-01.peso' tiene que ser un numero entero y se recibio 2.5
+$ (factor_reglas_distintas = -0.25) python3 main.py
+[!] configuracion invalida: 'factor_reglas_distintas' esta fuera de rango: -0.25 (se permite de 0 a 1)
+$ (pesos_nivel.sospechoso = 12) python3 main.py
+[!] configuracion invalida: Los pesos de nivel tienen que cumplir informativo < sospechoso < critico
+$ (puertos_escaneo = 5.5) python3 main.py
+[!] configuracion invalida: 'puertos_escaneo' tiene que ser un numero entero y se recibio 5.5

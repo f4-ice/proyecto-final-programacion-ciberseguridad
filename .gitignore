@@ -11,3 +11,5 @@ output/*.tmp
 keys/
 *.key
 .cyberguard/
+output/*.cifrado
+output/*.bak

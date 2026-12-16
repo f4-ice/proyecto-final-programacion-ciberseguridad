@@ -4,11 +4,13 @@
     "artefactos": "data/artefactos",
     "contrasenas": "data/contrasenas",
     "linea_base": "output/linea_base.txt",
-    "clave_hmac": "~/.cyberguard/clave_hmac.key"
+    "clave_hmac": "~/.cyberguard/clave_hmac.key",
+    "privilegios": "data/privilegios",
+    "clave_cifrado": "~/.cyberguard/clave_reporte.key"
   },
   "riesgo": {
     "pesos_nivel": {"informativo": 1, "sospechoso": 4, "critico": 10},
-    "puntaje_referencia": 600,
+    "puntaje_referencia": 1000,
     "factor_reglas_distintas": 0.25,
     "niveles_globales": {"BAJO": 0, "MEDIO": 25, "ALTO": 50, "CRITICO": 75}
   },
@@ -20,7 +22,9 @@
     "intentos_login": 5,
     "red_esperada": "10.0.0.0/24",
     "longitud_clave": 12,
-    "tipos_clave": 3
+    "tipos_clave": 3,
+    "capas_codificacion": 2,
+    "longitud_minima_base64": 16
   },
   "listas": {
     "puertos_inseguros": {"21": "FTP", "23": "Telnet", "110": "POP3", "143": "IMAP"},
@@ -30,7 +34,10 @@
     "rutas_persistencia": {"authorized_keys": "authorized_keys", "cron": "crontab", "systemd": "systemd", "bashrc": "bashrc"},
     "firmas_carga": ["<script", "javascript:", "onerror=", "' or '1'='1", "' or 1=1", "union select", "../", "..\\", ";cat ", "; cat ", "| nc ", "$("],
     "patrones_artefacto": ["/tmp/", "curl ", "| bash", "| sh"],
-    "llaves_conocidas": ["admin@lab", "respaldo@lab"]
+    "llaves_conocidas": ["admin@lab", "respaldo@lab"],
+    "binarios_suid_permitidos": ["/usr/bin/passwd", "/usr/bin/sudo", "/usr/bin/su", "/usr/bin/chsh", "/usr/bin/newgrp", "/usr/bin/mount", "/usr/bin/umount"],
+    "archivos_sensibles": ["/etc/shadow", "/etc/gshadow", "/etc/sudoers", "/.ssh/id_"],
+    "carpetas_temporales": ["/tmp/", "/var/tmp/", "/dev/shm/"]
   },
   "reglas": {
     "RED-01": {"nombre": "Puerto inseguro (FTP, Telnet, POP3, IMAP)", "fuente": "red", "nivel": "sospechoso", "peso": 2, "recomendacion": "Cambiar el servicio por una version cifrada (SFTP, SSH, POP3S, IMAPS).", "activa": true},
@@ -52,6 +59,13 @@
     "PWD-05": {"nombre": "Contrasena que contiene el nombre de usuario", "fuente": "contrasenas", "nivel": "sospechoso", "peso": 1, "recomendacion": "No usar el nombre de usuario dentro de la contrasena.", "activa": true},
     "PWD-06": {"nombre": "Hash de laboratorio que coincide con el diccionario", "fuente": "contrasenas", "nivel": "critico", "peso": 2, "recomendacion": "Cambiar la contrasena asociada al hash.", "activa": true},
     "INT-01": {"nombre": "Archivo de evidencia modificado", "fuente": "integridad", "nivel": "critico", "peso": 3, "recomendacion": "Investigar el cambio y restaurar la evidencia original.", "activa": true},
-    "INT-02": {"nombre": "Linea base de hashes alterada o ilegible", "fuente": "integridad", "nivel": "critico", "peso": 3, "recomendacion": "Revisar quien modifico la linea base y regenerarla desde una fuente confiable.", "activa": true}
+    "INT-02": {"nombre": "Linea base de hashes alterada o ilegible", "fuente": "integridad", "nivel": "critico", "peso": 3, "recomendacion": "Revisar quien modifico la linea base y regenerarla desde una fuente confiable.", "activa": true},
+    "EVA-01": {"nombre": "Carga escondida en Base64", "fuente": "evasion", "nivel": "critico", "peso": 3, "recomendacion": "Decodificar y validar los parametros en el servidor; bloquear la IP si la carga es intencional.", "activa": true},
+    "EVA-02": {"nombre": "Firma ofuscada (entidades HTML, escapes, comentarios SQL o espacios)", "fuente": "evasion", "nivel": "critico", "peso": 2, "recomendacion": "Normalizar la entrada antes de validarla y aplicar la validacion en el servidor.", "activa": true},
+    "EVA-03": {"nombre": "Codificacion URL en varias capas (2 o mas)", "fuente": "evasion", "nivel": "sospechoso", "peso": 1, "recomendacion": "Rechazar entradas con doble codificacion y decodificar una sola vez en el servidor.", "activa": true},
+    "PRI-01": {"nombre": "Binario con SUID o SGID no autorizado", "fuente": "privilegios", "nivel": "critico", "peso": 3, "recomendacion": "Quitar el bit con chmod u-s o g-s si no es necesario y documentar los binarios permitidos.", "activa": true},
+    "PRI-02": {"nombre": "Archivo escribible por cualquier usuario fuera de carpetas temporales", "fuente": "privilegios", "nivel": "sospechoso", "peso": 2, "recomendacion": "Quitar el permiso de escritura para otros usuarios (chmod o-w).", "activa": true},
+    "PRI-03": {"nombre": "Archivo sensible accesible para otros usuarios", "fuente": "privilegios", "nivel": "critico", "peso": 3, "recomendacion": "Restringir los permisos (por ejemplo chmod 600 o 640) y revisar si el contenido se expuso.", "activa": true},
+    "PRI-04": {"nombre": "Regla sudo que permite todos los comandos sin contrasena (NOPASSWD: ALL)", "fuente": "privilegios", "nivel": "critico", "peso": 2, "recomendacion": "Limitar la regla a los comandos necesarios y pedir contrasena.", "activa": true}
   }
 }

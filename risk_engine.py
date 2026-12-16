@@ -3,7 +3,7 @@
 ORDEN_NIVEL = {"informativo": 1, "sospechoso": 2, "critico": 3}
 # fuentes cuyos numeros de linea son lineas del archivo de trafico.
 # Los artefactos y las contrasenas tienen sus propias lineas en otros archivos.
-FUENTES_DE_TRAFICO = ["red", "patrones", "persistencia"]
+FUENTES_DE_TRAFICO = ["red", "patrones", "persistencia", "evasion"]
 
 
 def agregar(hallazgos, cfg, id_regla, evidencia, ip=None, lineas=None, originales=None, extra=None):

@@ -1,19 +1,29 @@
-"""CyberGuard Analyzer: menu de linea de comandos.
+"""CyberGuard Analyzer: menu de linea de comandos (version final, Avance 3).
 
 Uso:
-    python main.py                        menu interactivo
-    python main.py input/trafico_laboratorio.csv --completo    analisis completo sin menu
+    python main.py                                          menu interactivo
+    python main.py input/trafico_laboratorio.csv --completo analisis completo sin menu
+
+Como esta organizado este archivo:
+  - Cada opcion del menu es una funcion opcion_... que recibe (cfg, ruta).
+  - ACCIONES une el numero del menu con su funcion.
+  - main() carga y revisa la configuracion, pide la ruta y repite el menu hasta que se
+    elige 0. Cualquier error de un modulo se muestra con [!] y el menu sigue funcionando.
 """
+import hashlib
 import sys
 from pathlib import Path
 
 import configuracion
+import crypto_service
+import evasion_detector
 import hardening_audit
 import ingestion
 import integrity
 import network_analyzer
 import password_audit
 import payload_analyzer
+import privilege_audit
 import reporting
 import risk_engine
 import validation
@@ -27,8 +37,12 @@ MENU = {
     "4": "Patrones de carga simulada",
     "5": "Persistencia y artefactos",
     "6": "Auditoria de contrasenas",
-    "7": "Analisis completo y reporte consolidado",
-    "8": "Salir",
+    "7": "Analisis completo, reporte final y cifrado",
+    "8": "Deteccion de evasion (codificacion y ofuscacion)",
+    "9": "Auditoria de privilegios",
+    "10": "Cifrar el reporte final",
+    "11": "Descifrar el reporte final",
+    "0": "Salir",
 }
 
 
@@ -56,6 +70,7 @@ def mostrar_errores(errores):
 
 
 def guardar_analisis(cfg, nombre, origen, hallazgos, validos, con_json=False, errores=None):
+    """Numera, puntua, clasifica y guarda. Devuelve la lista de reportes escritos."""
     hallazgos = risk_engine.numerar(hallazgos)
     puntuacion = risk_engine.puntuar(hallazgos, cfg)
     niveles = risk_engine.clasificar_eventos(validos, hallazgos)
@@ -64,6 +79,14 @@ def guardar_analisis(cfg, nombre, origen, hallazgos, validos, con_json=False, er
     print(f"[+] hallazgos: {len(hallazgos)}  IP prioritaria: {puntuacion['ip_prioritaria'] or 'ninguna'}")
     for ruta in rutas:
         print(f"[+] reporte guardado en {ruta}")
+    return rutas
+
+
+def rutas_reporte_final(cfg, ruta):
+    """Rutas del reporte consolidado de un archivo de eventos (TXT y JSON)."""
+    nombre = f"reporte_consolidado_{Path(ruta).stem}"
+    carpeta = cfg["rutas"]["salida"]
+    return [carpeta / f"{nombre}.txt", carpeta / f"{nombre}.json"]
 
 
 def opcion_ingesta(cfg, ruta):
@@ -129,6 +152,26 @@ def opcion_contrasenas(cfg, ruta):
     guardar_analisis(cfg, "contrasenas", "data/contrasenas", hallazgos, [], errores=errores)
 
 
+def opcion_evasion(cfg, ruta):
+    validos, _ = cargar_validos(ruta)
+    hallazgos = evasion_detector.analizar(validos, cfg)
+    guardar_analisis(cfg, "evasion", ruta, hallazgos, validos)
+
+
+def opcion_privilegios(cfg, ruta):
+    errores = []
+    hallazgos = privilege_audit.auditar(cfg, errores=errores)
+    mostrar_errores(errores)
+    guardar_analisis(cfg, "privilegios", "data/privilegios", hallazgos, [], errores=errores)
+
+
+def cifrar_reportes(cfg, rutas):
+    """Cifra cada reporte de la lista y muestra donde quedo la version cifrada."""
+    for ruta in rutas:
+        cifrado = crypto_service.cifrar_archivo(ruta, cfg["rutas"]["clave_cifrado"])
+        print(f"[+] reporte cifrado (AES-256-GCM) en {cifrado}")
+
+
 def analisis_completo(cfg, ruta):
     validos, errores_eventos = cargar_validos(ruta)
     errores_modulos = []
@@ -136,15 +179,56 @@ def analisis_completo(cfg, ruta):
     red = network_analyzer.analizar(validos, cfg)
     hallazgos += red
     hallazgos += payload_analyzer.analizar(validos, cfg)
+    hallazgos += evasion_detector.analizar(validos, cfg)
     artefactos, _ = hardening_audit.auditar_artefactos(cfg, errores=errores_modulos)
     indicadores = [h for h in red if h["regla"] == "PER-01"]
     hallazgos += artefactos + hardening_audit.corroborar(indicadores, artefactos, cfg)
     hallazgos += password_audit.auditar(cfg, errores=errores_modulos)
+    hallazgos += privilege_audit.auditar(cfg, errores=errores_modulos)
     print(f"[+] eventos con error de formato o validacion: {len(errores_eventos)}")
     mostrar_errores(errores_modulos)
     errores = describir_errores(errores_eventos) + errores_modulos
-    guardar_analisis(cfg, f"consolidado_{Path(ruta).stem}", ruta, hallazgos, validos,
-                     con_json=True, errores=errores)
+    rutas = guardar_analisis(cfg, f"consolidado_{Path(ruta).stem}", ruta, hallazgos, validos,
+                             con_json=True, errores=errores)
+    # el cifrado es el ultimo paso: si falla (por ejemplo, falta la biblioteca), el reporte
+    # en texto ya quedo guardado y el error se muestra sin detener el programa
+    try:
+        cifrar_reportes(cfg, rutas)
+    except crypto_service.ErrorCifrado as error:
+        print(f"[!] el reporte no se pudo cifrar: {error}")
+
+
+def opcion_cifrar(cfg, ruta):
+    rutas = [r for r in rutas_reporte_final(cfg, ruta) if r.exists()]
+    if not rutas:
+        print("[!] no hay reporte final de este archivo; ejecute primero la opcion 7")
+        return
+    try:
+        cifrar_reportes(cfg, rutas)
+    except crypto_service.ErrorCifrado as error:
+        print(f"[!] {error}")
+
+
+def opcion_descifrar(cfg, ruta):
+    """Descifra el reporte final y compara su SHA-256 con el reporte original."""
+    encontrado = False
+    for original in rutas_reporte_final(cfg, ruta):
+        cifrado = original.with_name(original.name + crypto_service.EXTENSION)
+        if not cifrado.exists():
+            continue
+        encontrado = True
+        try:
+            descifrado = crypto_service.descifrar_archivo(cifrado, cfg["rutas"]["clave_cifrado"])
+        except crypto_service.ErrorCifrado as error:
+            print(f"[!] {cifrado.name}: {error}")
+            continue
+        print(f"[+] reporte descifrado en {descifrado}")
+        if original.exists():
+            iguales = (hashlib.sha256(original.read_bytes()).hexdigest()
+                       == hashlib.sha256(descifrado.read_bytes()).hexdigest())
+            print(f"[+] SHA-256 igual al reporte original: {'si' if iguales else 'no'}")
+    if not encontrado:
+        print("[!] no hay reporte cifrado de este archivo; ejecute primero la opcion 7 o la 10")
 
 
 ACCIONES = {
@@ -155,6 +239,10 @@ ACCIONES = {
     "5": opcion_persistencia,
     "6": opcion_contrasenas,
     "7": analisis_completo,
+    "8": opcion_evasion,
+    "9": opcion_privilegios,
+    "10": opcion_cifrar,
+    "11": opcion_descifrar,
 }
 
 
@@ -188,7 +276,7 @@ def main():
     while True:
         mostrar_menu()
         opcion = input("[+] elige una opcion: ").strip()
-        if opcion == "8":
+        if opcion == "0":
             print("[+] salida")
             break
         if opcion not in ACCIONES:

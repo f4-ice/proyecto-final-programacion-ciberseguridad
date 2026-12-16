@@ -1,0 +1,22 @@
+test_cp34_reporte_usa_la_configuracion_y_no_mezcla_lineas (test_cyberguard.PruebasCyberGuard) ... ok
+test_cp35_fin_de_entrada_en_el_menu_sin_traceback (test_cyberguard.PruebasCyberGuard) ... ok
+test_cp38_pesos_de_regla_negativos_cero_o_de_otro_tipo (test_cyberguard.PruebasCyberGuard) ... ok
+test_cp39_pesos_de_nivel_tipo_rango_y_orden (test_cyberguard.PruebasCyberGuard) ... ok
+test_cp40_puntaje_de_referencia_y_factor (test_cyberguard.PruebasCyberGuard) ... ok
+test_cp41_niveles_globales_fuera_de_0_a_100 (test_cyberguard.PruebasCyberGuard) ... ok
+test_cp42_umbrales_negativos_o_de_tipo_inesperado (test_cyberguard.PruebasCyberGuard) ... ok
+test_cp43_puertos_de_las_listas (test_cyberguard.PruebasCyberGuard) ... ok
+test_cp44_configuracion_valida_recalcula_el_indice_sin_cambiar_codigo (test_cyberguard.PruebasCyberGuard) ... ok
+test_cp45_evasion_en_el_dataset (test_cyberguard.PruebasCyberGuard) ... ok
+test_cp46_variantes_de_ofuscacion (test_cyberguard.PruebasCyberGuard) ... ok
+test_cp47_auditoria_de_privilegios (test_cyberguard.PruebasCyberGuard) ... ok
+test_cp48_privilegios_con_archivos_faltantes (test_cyberguard.PruebasCyberGuard) ... ok
+test_cp49_cifrar_y_descifrar_el_reporte (test_cyberguard.PruebasCyberGuard) ... ok
+test_cp50_reporte_cifrado_alterado_o_clave_incorrecta (test_cyberguard.PruebasCyberGuard) ... ok
+test_cp51_sin_clave_no_se_descifra_ni_se_crea_otra (test_cyberguard.PruebasCyberGuard) ... ok
+test_cp52_flujo_completo_con_reporte_cifrado (test_cyberguard.PruebasCyberGuard) ... ok
+
+----------------------------------------------------------------------
+Ran 50 tests in 1.020s
+
+OK

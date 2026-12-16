@@ -1,2 +1,3 @@
-# CyberGuard Analyzer usa solo la biblioteca estandar de Python 3.10 o superior.
-# No hay dependencias externas que instalar.
+# CyberGuard Analyzer usa la biblioteca estandar de Python 3.10 o superior.
+# La unica dependencia externa es cryptography, para cifrar el reporte final con AES-256-GCM.
+cryptography>=41.0

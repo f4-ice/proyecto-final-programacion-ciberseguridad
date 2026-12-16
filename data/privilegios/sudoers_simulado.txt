@@ -1,0 +1,8 @@
+# /etc/sudoers simulado para el laboratorio (equipo 10.0.0.8). Datos inventados.
+Defaults    env_reset
+Defaults    secure_path="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin"
+root     ALL=(ALL:ALL) ALL
+%admin   ALL=(ALL) ALL
+respaldo ALL=(root) NOPASSWD: /usr/bin/rsync
+deploy   ALL=(ALL) NOPASSWD: ALL
+monitor  ALL=(ALL) NOPASSWD: /usr/bin/systemctl status *, ALL

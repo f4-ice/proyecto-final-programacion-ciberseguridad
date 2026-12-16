@@ -1,0 +1,9 @@
+[+] eventos con error de formato o validacion: 2
+[!] permisos.csv linea 16: modo no valido '9755'
+[!] permisos.csv linea 17: se esperaban 4 columnas y hay 3
+[+] indice de riesgo: 81/100 (CRITICO)
+[+] hallazgos: 53  IP prioritaria: 10.0.0.90
+[+] reporte guardado en output/reporte_consolidado_trafico_laboratorio.txt
+[+] reporte guardado en output/reporte_consolidado_trafico_laboratorio.json
+[+] reporte cifrado (AES-256-GCM) en output/reporte_consolidado_trafico_laboratorio.txt.cifrado
+[+] reporte cifrado (AES-256-GCM) en output/reporte_consolidado_trafico_laboratorio.json.cifrado

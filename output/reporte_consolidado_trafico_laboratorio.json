@@ -1,16 +1,26 @@
 {
   "archivo": "input/trafico_laboratorio.csv",
-  "fecha": "2026-11-22 17:45:28",
+  "fecha": "2026-12-10 01:21:43",
   "puntuacion": {
-    "total": 488,
+    "total": 808,
     "indice": 81,
     "nivel_global": "CRITICO",
     "conteo": {
       "informativo": 2,
-      "sospechoso": 20,
-      "critico": 16
+      "sospechoso": 23,
+      "critico": 28
     },
     "por_ip": {
+      "10.0.0.90": {
+        "puntos": 114,
+        "reglas": [
+          "EVA-01",
+          "EVA-02",
+          "EVA-03",
+          "PAT-01"
+        ],
+        "prioridad": 199.5
+      },
       "10.0.0.22": {
         "puntos": 101,
         "reglas": [
@@ -53,7 +63,7 @@
         "prioridad": 1.0
       }
     },
-    "ip_prioritaria": "10.0.0.22"
+    "ip_prioritaria": "10.0.0.90"
   },
   "clasificacion_eventos": {
     "2": "informativo",
@@ -122,15 +132,41 @@
     "67": "informativo",
     "68": "informativo",
     "69": "informativo",
-    "70": "informativo"
+    "70": "informativo",
+    "71": "critico",
+    "72": "critico",
+    "73": "critico",
+    "74": "critico",
+    "75": "critico",
+    "76": "informativo",
+    "77": "informativo"
   },
   "errores_de_entrada": [
     "Linea 41: se esperaban 9 campos y hay 11",
-    "Linea 42: puerto fuera de rango o no numerico: abc"
+    "Linea 42: puerto fuera de rango o no numerico: abc",
+    "permisos.csv linea 16: modo no valido '9755'",
+    "permisos.csv linea 17: se esperaban 4 columnas y hay 3"
   ],
   "hallazgos": [
     {
       "id": "H-001",
+      "regla": "EVA-01",
+      "nombre": "Carga escondida en Base64",
+      "fuente": "evasion",
+      "nivel": "critico",
+      "puntos": 30,
+      "evidencia": "Linea 71: el valor Base64 'PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==' contiene la firma [<script] al decodificarlo (<script>alert(1)</script>)",
+      "ip": "10.0.0.90",
+      "lineas": [
+        71
+      ],
+      "originales": [
+        "2026-11-20 10:28:00,10.0.0.90,10.0.0.8,443,TCP,PA,GET,/buscar?d=PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==,410"
+      ],
+      "recomendacion": "Decodificar y validar los parametros en el servidor; bloquear la IP si la carga es intencional."
+    },
+    {
+      "id": "H-002",
       "regla": "PER-04",
       "nombre": "Indicador corroborado por un artefacto del mismo tipo y equipo",
       "fuente": "persistencia",
@@ -150,7 +186,7 @@
       "destino": "10.0.0.8"
     },
     {
-      "id": "H-002",
+      "id": "H-003",
       "regla": "PER-04",
       "nombre": "Indicador corroborado por un artefacto del mismo tipo y equipo",
       "fuente": "persistencia",
@@ -171,7 +207,102 @@
       "destino": "10.0.0.8"
     },
     {
-      "id": "H-003",
+      "id": "H-004",
+      "regla": "PRI-01",
+      "nombre": "Binario con SUID o SGID no autorizado",
+      "fuente": "privilegios",
+      "nivel": "critico",
+      "puntos": 30,
+      "evidencia": "/usr/bin/find (modo 4755, dueno root, equipo 10.0.0.8): SUID no autorizado",
+      "ip": null,
+      "lineas": [
+        4
+      ],
+      "originales": [
+        "permisos.csv linea 4: /usr/bin/find,4755,root,10.0.0.8"
+      ],
+      "recomendacion": "Quitar el bit con chmod u-s o g-s si no es necesario y documentar los binarios permitidos.",
+      "archivo": "permisos.csv",
+      "equipo": "10.0.0.8"
+    },
+    {
+      "id": "H-005",
+      "regla": "PRI-01",
+      "nombre": "Binario con SUID o SGID no autorizado",
+      "fuente": "privilegios",
+      "nivel": "critico",
+      "puntos": 30,
+      "evidencia": "/opt/respaldo/respaldo.sh (modo 4755, dueno root, equipo 10.0.0.8): SUID no autorizado",
+      "ip": null,
+      "lineas": [
+        5
+      ],
+      "originales": [
+        "permisos.csv linea 5: /opt/respaldo/respaldo.sh,4755,root,10.0.0.8"
+      ],
+      "recomendacion": "Quitar el bit con chmod u-s o g-s si no es necesario y documentar los binarios permitidos.",
+      "archivo": "permisos.csv",
+      "equipo": "10.0.0.8"
+    },
+    {
+      "id": "H-006",
+      "regla": "PRI-01",
+      "nombre": "Binario con SUID o SGID no autorizado",
+      "fuente": "privilegios",
+      "nivel": "critico",
+      "puntos": 30,
+      "evidencia": "/usr/local/bin/monitor (modo 2755, dueno root, equipo 10.0.0.8): SGID no autorizado",
+      "ip": null,
+      "lineas": [
+        6
+      ],
+      "originales": [
+        "permisos.csv linea 6: /usr/local/bin/monitor,2755,root,10.0.0.8"
+      ],
+      "recomendacion": "Quitar el bit con chmod u-s o g-s si no es necesario y documentar los binarios permitidos.",
+      "archivo": "permisos.csv",
+      "equipo": "10.0.0.8"
+    },
+    {
+      "id": "H-007",
+      "regla": "PRI-03",
+      "nombre": "Archivo sensible accesible para otros usuarios",
+      "fuente": "privilegios",
+      "nivel": "critico",
+      "puntos": 30,
+      "evidencia": "/etc/shadow (modo 0644, dueno root, equipo 10.0.0.8): archivo sensible accesible para otros usuarios",
+      "ip": null,
+      "lineas": [
+        8
+      ],
+      "originales": [
+        "permisos.csv linea 8: /etc/shadow,0644,root,10.0.0.8"
+      ],
+      "recomendacion": "Restringir los permisos (por ejemplo chmod 600 o 640) y revisar si el contenido se expuso.",
+      "archivo": "permisos.csv",
+      "equipo": "10.0.0.8"
+    },
+    {
+      "id": "H-008",
+      "regla": "PRI-03",
+      "nombre": "Archivo sensible accesible para otros usuarios",
+      "fuente": "privilegios",
+      "nivel": "critico",
+      "puntos": 30,
+      "evidencia": "/home/dev/.ssh/id_ed25519 (modo 0644, dueno dev, equipo 10.0.0.8): archivo sensible accesible para otros usuarios",
+      "ip": null,
+      "lineas": [
+        10
+      ],
+      "originales": [
+        "permisos.csv linea 10: /home/dev/.ssh/id_ed25519,0644,dev,10.0.0.8"
+      ],
+      "recomendacion": "Restringir los permisos (por ejemplo chmod 600 o 640) y revisar si el contenido se expuso.",
+      "archivo": "permisos.csv",
+      "equipo": "10.0.0.8"
+    },
+    {
+      "id": "H-009",
       "regla": "RED-05",
       "nombre": "Posible exfiltracion (1 000 000 bytes o mas)",
       "fuente": "red",
@@ -188,7 +319,58 @@
       "recomendacion": "Revisar el destino y el contenido transferido; bloquear si no es esperado."
     },
     {
-      "id": "H-004",
+      "id": "H-010",
+      "regla": "EVA-02",
+      "nombre": "Firma ofuscada (entidades HTML, escapes, comentarios SQL o espacios)",
+      "fuente": "evasion",
+      "nivel": "critico",
+      "puntos": 20,
+      "evidencia": "Linea 72: firma [union select] oculta con comentarios SQL en la ruta /productos?id=1%20union/**/select%20usuario%20from%20cuentas",
+      "ip": "10.0.0.90",
+      "lineas": [
+        72
+      ],
+      "originales": [
+        "2026-11-20 10:28:05,10.0.0.90,10.0.0.8,443,TCP,PA,GET,/productos?id=1%20union/**/select%20usuario%20from%20cuentas,388"
+      ],
+      "recomendacion": "Normalizar la entrada antes de validarla y aplicar la validacion en el servidor."
+    },
+    {
+      "id": "H-011",
+      "regla": "EVA-02",
+      "nombre": "Firma ofuscada (entidades HTML, escapes, comentarios SQL o espacios)",
+      "fuente": "evasion",
+      "nivel": "critico",
+      "puntos": 20,
+      "evidencia": "Linea 73: firma [<script] oculta con entidades HTML en la ruta /comentario?t=&lt;script&gt;alert(1)&lt;/script&gt;",
+      "ip": "10.0.0.90",
+      "lineas": [
+        73
+      ],
+      "originales": [
+        "2026-11-20 10:28:10,10.0.0.90,10.0.0.8,443,TCP,PA,GET,/comentario?t=&lt;script&gt;alert(1)&lt;/script&gt;,402"
+      ],
+      "recomendacion": "Normalizar la entrada antes de validarla y aplicar la validacion en el servidor."
+    },
+    {
+      "id": "H-012",
+      "regla": "EVA-02",
+      "nombre": "Firma ofuscada (entidades HTML, escapes, comentarios SQL o espacios)",
+      "fuente": "evasion",
+      "nivel": "critico",
+      "puntos": 20,
+      "evidencia": "Linea 74: firma [<script] oculta con escapes \\x o %u en la ruta /perfil?n=%u003cscript%u003ealert(1)",
+      "ip": "10.0.0.90",
+      "lineas": [
+        74
+      ],
+      "originales": [
+        "2026-11-20 10:28:15,10.0.0.90,10.0.0.8,443,TCP,PA,GET,/perfil?n=%u003cscript%u003ealert(1),395"
+      ],
+      "recomendacion": "Normalizar la entrada antes de validarla y aplicar la validacion en el servidor."
+    },
+    {
+      "id": "H-013",
       "regla": "PAT-01",
       "nombre": "Patron de carga simulada (XSS, SQLi, recorrido, comandos)",
       "fuente": "patrones",
@@ -205,7 +387,7 @@
       "recomendacion": "Validar el parametro de entrada y sanitizarlo en el servidor."
     },
     {
-      "id": "H-005",
+      "id": "H-014",
       "regla": "PAT-01",
       "nombre": "Patron de carga simulada (XSS, SQLi, recorrido, comandos)",
       "fuente": "patrones",
@@ -222,7 +404,7 @@
       "recomendacion": "Validar el parametro de entrada y sanitizarlo en el servidor."
     },
     {
-      "id": "H-006",
+      "id": "H-015",
       "regla": "PAT-01",
       "nombre": "Patron de carga simulada (XSS, SQLi, recorrido, comandos)",
       "fuente": "patrones",
@@ -239,7 +421,7 @@
       "recomendacion": "Validar el parametro de entrada y sanitizarlo en el servidor."
     },
     {
-      "id": "H-007",
+      "id": "H-016",
       "regla": "PAT-01",
       "nombre": "Patron de carga simulada (XSS, SQLi, recorrido, comandos)",
       "fuente": "patrones",
@@ -256,7 +438,60 @@
       "recomendacion": "Validar el parametro de entrada y sanitizarlo en el servidor."
     },
     {
-      "id": "H-008",
+      "id": "H-017",
+      "regla": "PAT-01",
+      "nombre": "Patron de carga simulada (XSS, SQLi, recorrido, comandos)",
+      "fuente": "patrones",
+      "nivel": "critico",
+      "puntos": 20,
+      "evidencia": "Linea 75: firma [../] codificada en URL en la ruta /archivo?f=%25252e%25252e%25252fetc%25252fpasswd",
+      "ip": "10.0.0.90",
+      "lineas": [
+        75
+      ],
+      "originales": [
+        "2026-11-20 10:28:20,10.0.0.90,10.0.0.8,443,TCP,PA,GET,/archivo?f=%25252e%25252e%25252fetc%25252fpasswd,377"
+      ],
+      "recomendacion": "Validar el parametro de entrada y sanitizarlo en el servidor."
+    },
+    {
+      "id": "H-018",
+      "regla": "PRI-04",
+      "nombre": "Regla sudo que permite todos los comandos sin contrasena (NOPASSWD: ALL)",
+      "fuente": "privilegios",
+      "nivel": "critico",
+      "puntos": 20,
+      "evidencia": "sudoers_simulado.txt linea 7: 'deploy' puede ejecutar cualquier comando como root sin contrasena",
+      "ip": null,
+      "lineas": [
+        7
+      ],
+      "originales": [
+        "sudoers_simulado.txt linea 7: deploy   ALL=(ALL) NOPASSWD: ALL"
+      ],
+      "recomendacion": "Limitar la regla a los comandos necesarios y pedir contrasena.",
+      "archivo": "sudoers_simulado.txt"
+    },
+    {
+      "id": "H-019",
+      "regla": "PRI-04",
+      "nombre": "Regla sudo que permite todos los comandos sin contrasena (NOPASSWD: ALL)",
+      "fuente": "privilegios",
+      "nivel": "critico",
+      "puntos": 20,
+      "evidencia": "sudoers_simulado.txt linea 8: 'monitor' puede ejecutar cualquier comando como root sin contrasena",
+      "ip": null,
+      "lineas": [
+        8
+      ],
+      "originales": [
+        "sudoers_simulado.txt linea 8: monitor  ALL=(ALL) NOPASSWD: /usr/bin/systemctl status *, ALL"
+      ],
+      "recomendacion": "Limitar la regla a los comandos necesarios y pedir contrasena.",
+      "archivo": "sudoers_simulado.txt"
+    },
+    {
+      "id": "H-020",
       "regla": "PWD-03",
       "nombre": "Contrasena comun o variante de una palabra del diccionario",
       "fuente": "contrasenas",
@@ -274,7 +509,7 @@
       "archivo": "contrasenas_sinteticas.csv"
     },
     {
-      "id": "H-009",
+      "id": "H-021",
       "regla": "PWD-03",
       "nombre": "Contrasena comun o variante de una palabra del diccionario",
       "fuente": "contrasenas",
@@ -292,7 +527,7 @@
       "archivo": "contrasenas_sinteticas.csv"
     },
     {
-      "id": "H-010",
+      "id": "H-022",
       "regla": "PWD-03",
       "nombre": "Contrasena comun o variante de una palabra del diccionario",
       "fuente": "contrasenas",
@@ -310,7 +545,7 @@
       "archivo": "contrasenas_sinteticas.csv"
     },
     {
-      "id": "H-011",
+      "id": "H-023",
       "regla": "PWD-03",
       "nombre": "Contrasena comun o variante de una palabra del diccionario",
       "fuente": "contrasenas",
@@ -328,7 +563,7 @@
       "archivo": "contrasenas_sinteticas.csv"
     },
     {
-      "id": "H-012",
+      "id": "H-024",
       "regla": "PWD-03",
       "nombre": "Contrasena comun o variante de una palabra del diccionario",
       "fuente": "contrasenas",
@@ -346,7 +581,7 @@
       "archivo": "contrasenas_sinteticas.csv"
     },
     {
-      "id": "H-013",
+      "id": "H-025",
       "regla": "PWD-06",
       "nombre": "Hash de laboratorio que coincide con el diccionario",
       "fuente": "contrasenas",
@@ -364,7 +599,7 @@
       "archivo": "hashes_laboratorio.txt"
     },
     {
-      "id": "H-014",
+      "id": "H-026",
       "regla": "PWD-06",
       "nombre": "Hash de laboratorio que coincide con el diccionario",
       "fuente": "contrasenas",
@@ -382,7 +617,7 @@
       "archivo": "hashes_laboratorio.txt"
     },
     {
-      "id": "H-015",
+      "id": "H-027",
       "regla": "RED-04",
       "nombre": "Posible escaneo de puertos (5 o mas puertos en 60 s)",
       "fuente": "red",
@@ -409,7 +644,7 @@
       "recomendacion": "Bloquear la IP origen y revisar que servicios quedaron expuestos."
     },
     {
-      "id": "H-016",
+      "id": "H-028",
       "regla": "RED-06",
       "nombre": "Intentos repetidos de login (5 o mas POST en 120 s)",
       "fuente": "red",
@@ -436,7 +671,7 @@
       "recomendacion": "Aplicar bloqueo temporal y revisar si la cuenta esta comprometida."
     },
     {
-      "id": "H-017",
+      "id": "H-029",
       "regla": "PER-01",
       "nombre": "Indicador de persistencia en la ruta (requiere revision)",
       "fuente": "persistencia",
@@ -455,7 +690,7 @@
       "destino": "10.0.0.8"
     },
     {
-      "id": "H-018",
+      "id": "H-030",
       "regla": "PER-01",
       "nombre": "Indicador de persistencia en la ruta (requiere revision)",
       "fuente": "persistencia",
@@ -474,7 +709,7 @@
       "destino": "10.0.0.8"
     },
     {
-      "id": "H-019",
+      "id": "H-031",
       "regla": "PER-01",
       "nombre": "Indicador de persistencia en la ruta (requiere revision)",
       "fuente": "persistencia",
@@ -493,7 +728,7 @@
       "destino": "10.0.0.9"
     },
     {
-      "id": "H-020",
+      "id": "H-032",
       "regla": "PER-02",
       "nombre": "Artefacto de configuracion con patron sospechoso",
       "fuente": "artefactos",
@@ -513,7 +748,7 @@
       "archivo": "crontab_root.txt"
     },
     {
-      "id": "H-021",
+      "id": "H-033",
       "regla": "PER-02",
       "nombre": "Artefacto de configuracion con patron sospechoso",
       "fuente": "artefactos",
@@ -533,7 +768,7 @@
       "archivo": "crontab_root.txt"
     },
     {
-      "id": "H-022",
+      "id": "H-034",
       "regla": "PER-02",
       "nombre": "Artefacto de configuracion con patron sospechoso",
       "fuente": "artefactos",
@@ -553,7 +788,7 @@
       "archivo": "actualizador.service"
     },
     {
-      "id": "H-023",
+      "id": "H-035",
       "regla": "PER-03",
       "nombre": "Llave SSH no reconocida en authorized_keys",
       "fuente": "artefactos",
@@ -573,7 +808,45 @@
       "archivo": "authorized_keys_admin.txt"
     },
     {
-      "id": "H-024",
+      "id": "H-036",
+      "regla": "PRI-02",
+      "nombre": "Archivo escribible por cualquier usuario fuera de carpetas temporales",
+      "fuente": "privilegios",
+      "nivel": "sospechoso",
+      "puntos": 8,
+      "evidencia": "/etc/cron.d/limpieza (modo 0666, dueno root, equipo 10.0.0.8): cualquier usuario puede escribirlo",
+      "ip": null,
+      "lineas": [
+        12
+      ],
+      "originales": [
+        "permisos.csv linea 12: /etc/cron.d/limpieza,0666,root,10.0.0.8"
+      ],
+      "recomendacion": "Quitar el permiso de escritura para otros usuarios (chmod o-w).",
+      "archivo": "permisos.csv",
+      "equipo": "10.0.0.8"
+    },
+    {
+      "id": "H-037",
+      "regla": "PRI-02",
+      "nombre": "Archivo escribible por cualquier usuario fuera de carpetas temporales",
+      "fuente": "privilegios",
+      "nivel": "sospechoso",
+      "puntos": 8,
+      "evidencia": "/opt/app/config.ini (modo 0777, dueno root, equipo 10.0.0.8): cualquier usuario puede escribirlo",
+      "ip": null,
+      "lineas": [
+        13
+      ],
+      "originales": [
+        "permisos.csv linea 13: /opt/app/config.ini,0777,root,10.0.0.8"
+      ],
+      "recomendacion": "Quitar el permiso de escritura para otros usuarios (chmod o-w).",
+      "archivo": "permisos.csv",
+      "equipo": "10.0.0.8"
+    },
+    {
+      "id": "H-038",
       "regla": "PWD-04",
       "nombre": "Contrasena reutilizada en varias cuentas",
       "fuente": "contrasenas",
@@ -591,7 +864,7 @@
       "archivo": "contrasenas_sinteticas.csv"
     },
     {
-      "id": "H-025",
+      "id": "H-039",
       "regla": "PWD-04",
       "nombre": "Contrasena reutilizada en varias cuentas",
       "fuente": "contrasenas",
@@ -609,7 +882,7 @@
       "archivo": "contrasenas_sinteticas.csv"
     },
     {
-      "id": "H-026",
+      "id": "H-040",
       "regla": "RED-01",
       "nombre": "Puerto inseguro (FTP, Telnet, POP3, IMAP)",
       "fuente": "red",
@@ -626,7 +899,7 @@
       "recomendacion": "Cambiar el servicio por una version cifrada (SFTP, SSH, POP3S, IMAPS)."
     },
     {
-      "id": "H-027",
+      "id": "H-041",
       "regla": "RED-03",
       "nombre": "Metodo HTTP inseguro (PUT, DELETE, TRACE, CONNECT)",
       "fuente": "red",
@@ -643,7 +916,7 @@
       "recomendacion": "Confirmar que el metodo es legitimo y restringirlo en el servidor."
     },
     {
-      "id": "H-028",
+      "id": "H-042",
       "regla": "RED-03",
       "nombre": "Metodo HTTP inseguro (PUT, DELETE, TRACE, CONNECT)",
       "fuente": "red",
@@ -660,7 +933,7 @@
       "recomendacion": "Confirmar que el metodo es legitimo y restringirlo en el servidor."
     },
     {
-      "id": "H-029",
+      "id": "H-043",
       "regla": "RED-07",
       "nombre": "Destino fuera de la red esperada (10.0.0.0/24)",
       "fuente": "red",
@@ -677,7 +950,7 @@
       "recomendacion": "Verificar si el destino es legitimo y documentarlo."
     },
     {
-      "id": "H-030",
+      "id": "H-044",
       "regla": "RED-07",
       "nombre": "Destino fuera de la red esperada (10.0.0.0/24)",
       "fuente": "red",
@@ -694,7 +967,24 @@
       "recomendacion": "Verificar si el destino es legitimo y documentarlo."
     },
     {
-      "id": "H-031",
+      "id": "H-045",
+      "regla": "EVA-03",
+      "nombre": "Codificacion URL en varias capas (2 o mas)",
+      "fuente": "evasion",
+      "nivel": "sospechoso",
+      "puntos": 4,
+      "evidencia": "Linea 75: la ruta tiene 3 capas de codificacion URL: /archivo?f=%25252e%25252e%25252fetc%25252fpasswd",
+      "ip": "10.0.0.90",
+      "lineas": [
+        75
+      ],
+      "originales": [
+        "2026-11-20 10:28:20,10.0.0.90,10.0.0.8,443,TCP,PA,GET,/archivo?f=%25252e%25252e%25252fetc%25252fpasswd,377"
+      ],
+      "recomendacion": "Rechazar entradas con doble codificacion y decodificar una sola vez en el servidor."
+    },
+    {
+      "id": "H-046",
       "regla": "PWD-01",
       "nombre": "Contrasena con menos de 12 caracteres",
       "fuente": "contrasenas",
@@ -712,7 +1002,7 @@
       "archivo": "contrasenas_sinteticas.csv"
     },
     {
-      "id": "H-032",
+      "id": "H-047",
       "regla": "PWD-01",
       "nombre": "Contrasena con menos de 12 caracteres",
       "fuente": "contrasenas",
@@ -730,7 +1020,7 @@
       "archivo": "contrasenas_sinteticas.csv"
     },
     {
-      "id": "H-033",
+      "id": "H-048",
       "regla": "PWD-01",
       "nombre": "Contrasena con menos de 12 caracteres",
       "fuente": "contrasenas",
@@ -748,7 +1038,7 @@
       "archivo": "contrasenas_sinteticas.csv"
     },
     {
-      "id": "H-034",
+      "id": "H-049",
       "regla": "PWD-01",
       "nombre": "Contrasena con menos de 12 caracteres",
       "fuente": "contrasenas",
@@ -766,7 +1056,7 @@
       "archivo": "contrasenas_sinteticas.csv"
     },
     {
-      "id": "H-035",
+      "id": "H-050",
       "regla": "PWD-01",
       "nombre": "Contrasena con menos de 12 caracteres",
       "fuente": "contrasenas",
@@ -784,7 +1074,7 @@
       "archivo": "contrasenas_sinteticas.csv"
     },
     {
-      "id": "H-036",
+      "id": "H-051",
       "regla": "PWD-02",
       "nombre": "Contrasena con menos de 3 tipos de caracteres",
       "fuente": "contrasenas",
@@ -802,7 +1092,7 @@
       "archivo": "contrasenas_sinteticas.csv"
     },
     {
-      "id": "H-037",
+      "id": "H-052",
       "regla": "RED-02",
       "nombre": "HTTP sin cifrar",
       "fuente": "red",
@@ -819,7 +1109,7 @@
       "recomendacion": "Registrar y, si es posible, usar HTTPS."
     },
     {
-      "id": "H-038",
+      "id": "H-053",
       "regla": "RED-02",
       "nombre": "HTTP sin cifrar",
       "fuente": "red",

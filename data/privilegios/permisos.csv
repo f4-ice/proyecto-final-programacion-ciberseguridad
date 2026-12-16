@@ -1,0 +1,17 @@
+ruta,modo,propietario,equipo
+/usr/bin/passwd,4755,root,10.0.0.8
+/usr/bin/sudo,4755,root,10.0.0.8
+/usr/bin/find,4755,root,10.0.0.8
+/opt/respaldo/respaldo.sh,4755,root,10.0.0.8
+/usr/local/bin/monitor,2755,root,10.0.0.8
+/etc/passwd,0644,root,10.0.0.8
+/etc/shadow,0644,root,10.0.0.8
+/etc/sudoers,0440,root,10.0.0.8
+/home/dev/.ssh/id_ed25519,0644,dev,10.0.0.8
+/home/admin/.ssh/id_rsa,0600,admin,10.0.0.8
+/etc/cron.d/limpieza,0666,root,10.0.0.8
+/opt/app/config.ini,0777,root,10.0.0.8
+/tmp/cache_web.txt,0666,www-data,10.0.0.8
+/var/www/html/index.php,0644,www-data,10.0.0.8
+/usr/bin/vim,9755,root,10.0.0.8
+/usr/bin/ping,4755,root

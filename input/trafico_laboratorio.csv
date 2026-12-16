@@ -68,3 +68,10 @@ fecha,origen,destino,puerto,protocolo,flags,metodo,ruta,bytes
 2026-11-20 10:26:30,10.0.0.15,10.0.0.8,443,TCP,PA,GET,/contacto,640
 2026-11-20 10:27:00,10.0.0.77,10.0.0.8,80,TCP,PA,GET,/,1500
 2026-11-20 10:27:10,10.0.0.77,10.0.0.8,443,TCP,PA,GET,/perfil,700
+2026-11-20 10:28:00,10.0.0.90,10.0.0.8,443,TCP,PA,GET,/buscar?d=PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==,410
+2026-11-20 10:28:05,10.0.0.90,10.0.0.8,443,TCP,PA,GET,/productos?id=1%20union/**/select%20usuario%20from%20cuentas,388
+2026-11-20 10:28:10,10.0.0.90,10.0.0.8,443,TCP,PA,GET,/comentario?t=&lt;script&gt;alert(1)&lt;/script&gt;,402
+2026-11-20 10:28:15,10.0.0.90,10.0.0.8,443,TCP,PA,GET,/perfil?n=%u003cscript%u003ealert(1),395
+2026-11-20 10:28:20,10.0.0.90,10.0.0.8,443,TCP,PA,GET,/archivo?f=%25252e%25252e%25252fetc%25252fpasswd,377
+2026-11-20 10:28:30,10.0.0.15,10.0.0.8,443,TCP,PA,GET,/descarga?token=dXN1YXJpbzE6bGFib3JhdG9yaW8=,2048
+2026-11-20 10:28:40,10.0.0.15,10.0.0.8,443,TCP,PA,GET,/buscar?q=seguridad%20de%20redes,1210

@@ -1,0 +1,34 @@
+[+] ruta del archivo de eventos [input/trafico_laboratorio.csv]: [+] archivo recibido: input/trafico_laboratorio.csv
+
+[+] menu
+[1] Ingesta y validacion de eventos
+[2] Integridad de la evidencia (HMAC)
+[3] Analisis de trafico de red
+[4] Patrones de carga simulada
+[5] Persistencia y artefactos
+[6] Auditoria de contrasenas
+[7] Analisis completo, reporte final y cifrado
+[8] Deteccion de evasion (codificacion y ofuscacion)
+[9] Auditoria de privilegios
+[10] Cifrar el reporte final
+[11] Descifrar el reporte final
+[0] Salir
+[+] elige una opcion: [+] reporte descifrado en output/reporte_consolidado_trafico_laboratorio_descifrado.txt
+[+] SHA-256 igual al reporte original: si
+[+] reporte descifrado en output/reporte_consolidado_trafico_laboratorio_descifrado.json
+[+] SHA-256 igual al reporte original: si
+
+[+] menu
+[1] Ingesta y validacion de eventos
+[2] Integridad de la evidencia (HMAC)
+[3] Analisis de trafico de red
+[4] Patrones de carga simulada
+[5] Persistencia y artefactos
+[6] Auditoria de contrasenas
+[7] Analisis completo, reporte final y cifrado
+[8] Deteccion de evasion (codificacion y ofuscacion)
+[9] Auditoria de privilegios
+[10] Cifrar el reporte final
+[11] Descifrar el reporte final
+[0] Salir
+[+] elige una opcion: [+] salida

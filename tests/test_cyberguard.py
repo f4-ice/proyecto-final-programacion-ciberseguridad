@@ -1,6 +1,9 @@
-"""Pruebas automaticas de CyberGuard Analyzer (casos CP-01 a CP-35 del documento).
+"""Pruebas automaticas de CyberGuard Analyzer (casos CP-01 a CP-35 y CP-38 a CP-52).
 
 CP-01 a CP-22: funciones del Avance 2. CP-23 a CP-35: errores encontrados en la revision.
+CP-36 y CP-37: pruebas manuales (ver README).
+CP-38 a CP-52: proyecto final (Avance 3): validacion de tipos y rangos de la configuracion,
+evasion, privilegios y cifrado del reporte.
 
 Ejecutar desde la raiz del proyecto:
     python3 -m unittest discover -s tests -v
@@ -22,12 +25,15 @@ RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ))
 
 import configuracion  # noqa: E402
+import crypto_service  # noqa: E402
+import evasion_detector  # noqa: E402
 import hardening_audit  # noqa: E402
 import ingestion  # noqa: E402
 import integrity  # noqa: E402
 import network_analyzer  # noqa: E402
 import password_audit  # noqa: E402
 import payload_analyzer  # noqa: E402
+import privilege_audit  # noqa: E402
 import reporting  # noqa: E402
 import risk_engine  # noqa: E402
 import validation  # noqa: E402
@@ -133,7 +139,8 @@ class PruebasCyberGuard(unittest.TestCase):
 
     def test_cp09_cargas_simuladas_en_ruta_original_y_codificada(self):
         hallazgos = payload_analyzer.analizar(validos_de(TRAFICO), CFG)
-        self.assertEqual(lineas_de(hallazgos, "PAT-01"), [52, 53, 54, 55])
+        # la linea 75 (Avance 3) tiene 3 capas de codificacion: PAT-01 la decodifica y la ve
+        self.assertEqual(lineas_de(hallazgos, "PAT-01"), [52, 53, 54, 55, 75])
 
     # ---------- Persistencia ----------
 
@@ -222,11 +229,11 @@ class PruebasCyberGuard(unittest.TestCase):
 
         puntuacion = risk_engine.puntuar(construir(cfg), cfg)
         self.assertEqual(puntuacion["total"], 29)
-        self.assertEqual(puntuacion["indice"], 5)
+        self.assertEqual(puntuacion["indice"], 3)   # round(29 / 1000 x 100)
         cfg["riesgo"]["pesos_nivel"]["critico"] = 50  # 50 x 2 + 8 + 1 = 109
         puntuacion = risk_engine.puntuar(construir(cfg), cfg)
         self.assertEqual(puntuacion["total"], 109)
-        self.assertEqual(puntuacion["indice"], 18)  # round(109 / 600 x 100), tope 100
+        self.assertEqual(puntuacion["indice"], 11)  # round(109 / 1000 x 100), tope 100
 
     def test_cp18_regla_desactivada_no_genera_hallazgos(self):
         antes = [h for h in network_analyzer.analizar(validos_de(TRAFICO), CFG) if h["regla"] == "RED-02"]
@@ -429,6 +436,228 @@ class PruebasCyberGuard(unittest.TestCase):
                                    text=True, cwd=RAIZ, timeout=30)
         self.assertNotIn("Traceback", resultado.stdout + resultado.stderr)
         self.assertIn("programa cerrado", resultado.stdout)
+
+    # ================= Proyecto final (Avance 3) =================
+
+    def config_con(self, cambio):
+        """Escribe una copia de config/reglas.json con un cambio y devuelve su ruta.
+        'cambio' es una funcion que recibe el diccionario y lo modifica."""
+        with open(RAIZ / "config" / "reglas.json", encoding="utf-8") as archivo:
+            cfg = json.load(archivo)
+        cambio(cfg)
+        ruta = self.dir / "config_prueba.json"
+        ruta.write_text(json.dumps(cfg), encoding="utf-8")
+        return ruta
+
+    def rechaza(self, seccion, clave, valor, subclave=None):
+        """Comprueba que un valor numerico malo detiene el programa al cargar la configuracion."""
+        def cambiar(cfg):
+            destino = cfg[seccion][clave] if subclave else cfg[seccion]
+            destino[subclave or clave] = valor
+        ruta = self.config_con(cambiar)
+        with self.assertRaises(configuracion.ErrorConfiguracion) as contexto:
+            configuracion.cargar(ruta)
+        return str(contexto.exception)
+
+    # ---------- Validacion de tipos y rangos (retroalimentacion del Avance 2) ----------
+
+    def test_cp38_pesos_de_regla_negativos_cero_o_de_otro_tipo(self):
+        for valor in (-2, 0, 11, "2", 2.5, True, None, [2]):
+            with self.subTest(valor=valor):
+                mensaje = self.rechaza("reglas", "RED-01", valor, subclave="peso")
+                self.assertIn("RED-01.peso", mensaje)
+
+    def test_cp39_pesos_de_nivel_tipo_rango_y_orden(self):
+        for valor in (-1, 0, "10", 10.5, False):
+            with self.subTest(valor=valor):
+                self.rechaza("riesgo", "pesos_nivel", valor, subclave="critico")
+        # un sospechoso que pesa mas que un critico daria un indice incoherente
+        mensaje = self.rechaza("riesgo", "pesos_nivel", 20, subclave="sospechoso")
+        self.assertIn("informativo < sospechoso < critico", mensaje)
+
+    def test_cp40_puntaje_de_referencia_y_factor(self):
+        for valor in (0, -600, "600", 600.5, None):
+            with self.subTest(puntaje=valor):
+                self.rechaza("riesgo", "puntaje_referencia", valor)
+        for valor in (-0.25, 1.5, "0.25", True):
+            with self.subTest(factor=valor):
+                self.rechaza("riesgo", "factor_reglas_distintas", valor)
+        # NaN e Infinity son JSON valido para Python, pero no son un factor util
+        ruta = self.dir / "nan.json"
+        texto = (RAIZ / "config" / "reglas.json").read_text(encoding="utf-8")
+        ruta.write_text(texto.replace('"factor_reglas_distintas": 0.25', '"factor_reglas_distintas": NaN'),
+                        encoding="utf-8")
+        with self.assertRaises(configuracion.ErrorConfiguracion):
+            configuracion.cargar(ruta)
+
+    def test_cp41_niveles_globales_fuera_de_0_a_100(self):
+        for valor in (-5, 101, "50", 50.5):
+            with self.subTest(valor=valor):
+                self.rechaza("riesgo", "niveles_globales", valor, subclave="ALTO")
+        mensaje = self.rechaza("riesgo", "niveles_globales", 10, subclave="BAJO")  # ninguno empieza en 0
+        self.assertIn("empezar en 0", mensaje)
+
+    def test_cp42_umbrales_negativos_o_de_tipo_inesperado(self):
+        casos = {
+            "ventana_escaneo_s": (-60, 0, "60", 60.5),
+            "puertos_escaneo": (1, -5, "5", 5.0),
+            "bytes_exfiltracion": (-1, 0, "1000000"),
+            "intentos_login": (0, 1, None),
+            "longitud_clave": (0, -12, 12.5),
+            "tipos_clave": (0, 5, "3"),
+            "capas_codificacion": (1, 0, 11),
+            "longitud_minima_base64": (4, -16, "16"),
+        }
+        for clave, valores in casos.items():
+            for valor in valores:
+                with self.subTest(clave=clave, valor=valor):
+                    mensaje = self.rechaza("umbrales", clave, valor)
+                    self.assertIn(clave, mensaje)
+        for red in ("10.0.0.0/33", "no es una red", 10):
+            with self.subTest(red=red):
+                self.rechaza("umbrales", "red_esperada", red)
+
+    def test_cp43_puertos_de_las_listas(self):
+        self.rechaza("listas", "puertos_http", [80, 70000])
+        self.rechaza("listas", "puertos_http", [80, "8080"])
+        self.rechaza("listas", "puertos_inseguros", {"veintiuno": "FTP"})
+        self.rechaza("listas", "puertos_inseguros", {"0": "nada"})
+
+    def test_cp44_configuracion_valida_recalcula_el_indice_sin_cambiar_codigo(self):
+        def cambiar(cfg):
+            cfg["riesgo"]["pesos_nivel"]["critico"] = 20
+            cfg["riesgo"]["puntaje_referencia"] = 300
+            cfg["riesgo"]["factor_reglas_distintas"] = 0
+        cfg = configuracion.cargar(self.config_con(cambiar))
+        hallazgos = []
+        risk_engine.agregar(hallazgos, cfg, "RED-04", "a", ip="10.0.0.1")   # 20 x 2 = 40
+        risk_engine.agregar(hallazgos, cfg, "RED-01", "b", ip="10.0.0.1")   # 4 x 2 = 8
+        puntuacion = risk_engine.puntuar(hallazgos, cfg)
+        self.assertEqual(puntuacion["total"], 48)
+        self.assertEqual(puntuacion["indice"], 16)                          # round(48 / 300 x 100)
+        self.assertEqual(puntuacion["por_ip"]["10.0.0.1"]["prioridad"], 48)  # factor 0: sin bono
+
+    # ---------- Evasion ----------
+
+    def test_cp45_evasion_en_el_dataset(self):
+        hallazgos = evasion_detector.analizar(validos_de(TRAFICO), CFG)
+        self.assertEqual(lineas_de(hallazgos, "EVA-01"), [71])
+        self.assertEqual(lineas_de(hallazgos, "EVA-02"), [72, 73, 74])
+        self.assertEqual(lineas_de(hallazgos, "EVA-03"), [75])
+        # lineas 76 y 77: Base64 legitimo y busqueda normal, sin hallazgos
+        self.assertFalse({76, 77} & {n for h in hallazgos for n in h["lineas"]})
+
+    def test_cp46_variantes_de_ofuscacion(self):
+        ruta = self.escribir("evasion.csv", ENCABEZADO + "\n"
+                             "2026-11-20 10:00:00,10.0.0.9,10.0.0.8,443,TCP,PA,GET,/a?x=&#60;script&#62;,10\n"
+                             "2026-11-20 10:00:01,10.0.0.9,10.0.0.8,443,TCP,PA,GET,/a?x=\\x3cscript,10\n"
+                             "2026-11-20 10:00:02,10.0.0.9,10.0.0.8,443,TCP,PA,GET,/a?id=1 UNION%09%09SELECT 1,10\n"
+                             "2026-11-20 10:00:03,10.0.0.9,10.0.0.8,443,TCP,PA,GET,/a?d=PHNjcmlwdD5hbGVydCgxKQ,10\n"
+                             "2026-11-20 10:00:04,10.0.0.9,10.0.0.8,443,TCP,PA,GET,/a?x=%3Cscript%3E,10\n")
+        hallazgos = evasion_detector.analizar(validos_de(ruta), CFG)
+        self.assertEqual(lineas_de(hallazgos, "EVA-02"), [2, 3, 4])
+        self.assertEqual(lineas_de(hallazgos, "EVA-01"), [5])     # Base64 sin el relleno '='
+        self.assertNotIn(6, lineas_de(hallazgos, "EVA-02"))       # una sola capa: es trabajo de PAT-01
+
+    # ---------- Privilegios ----------
+
+    def test_cp47_auditoria_de_privilegios(self):
+        errores = []
+        hallazgos = privilege_audit.auditar(CFG, errores=errores)
+        rutas = lambda regla: sorted(h["evidencia"].split(" ")[0] for h in hallazgos if h["regla"] == regla)
+        self.assertEqual(rutas("PRI-01"), ["/opt/respaldo/respaldo.sh", "/usr/bin/find", "/usr/local/bin/monitor"])
+        self.assertEqual(rutas("PRI-02"), ["/etc/cron.d/limpieza", "/opt/app/config.ini"])
+        self.assertEqual(rutas("PRI-03"), ["/etc/shadow", "/home/dev/.ssh/id_ed25519"])
+        self.assertEqual(lineas_de(hallazgos, "PRI-04"), [7, 8])
+        self.assertEqual(len(errores), 2)                         # modo 9755 y fila con 3 columnas
+        self.assertFalse(any("/usr/bin/passwd" in h["evidencia"] or "/tmp/" in h["evidencia"]
+                             for h in hallazgos))                 # permitido y carpeta temporal
+
+    def test_cp48_privilegios_con_archivos_faltantes(self):
+        errores = []
+        hallazgos = privilege_audit.auditar(CFG, carpeta=self.dir, errores=errores)
+        self.assertEqual(hallazgos, [])
+        self.assertEqual(len(errores), 2)                         # permisos.csv y sudoers faltan
+        self.assertIsNone(privilege_audit.leer_modo("47555"))     # mayor que 7777
+        self.assertIsNone(privilege_audit.leer_modo("-755"))
+        self.assertEqual(privilege_audit.leer_modo("4755"), 0o4755)
+
+    # ---------- Cifrado del reporte ----------
+
+    def test_cp49_cifrar_y_descifrar_el_reporte(self):
+        reporte = self.escribir("reporte_final.txt", "Hallazgo H-001 critico\n")
+        clave = self.dir / "claves" / "reporte.key"
+        cifrado = crypto_service.cifrar_archivo(reporte, clave)
+        self.assertNotIn(b"H-001", cifrado.read_bytes())           # el texto ya no se lee
+        descifrado = crypto_service.descifrar_archivo(cifrado, clave)
+        self.assertEqual(descifrado.name, "reporte_final_descifrado.txt")
+        self.assertEqual(descifrado.read_bytes(), reporte.read_bytes())
+        # el mismo reporte cifrado dos veces da resultados distintos (nonce nuevo cada vez)
+        primero = cifrado.read_bytes()
+        segundo = crypto_service.cifrar_archivo(reporte, clave).read_bytes()
+        self.assertNotEqual(primero, segundo)
+
+    def test_cp50_reporte_cifrado_alterado_o_clave_incorrecta(self):
+        reporte = self.escribir("reporte_final.txt", "Hallazgo H-001 critico\n")
+        clave = self.dir / "reporte.key"
+        cifrado = crypto_service.cifrar_archivo(reporte, clave)
+        datos = bytearray(cifrado.read_bytes())
+        datos[-1] ^= 1                                             # se cambia un solo bit
+        cifrado.write_bytes(bytes(datos))
+        with self.assertRaises(crypto_service.ErrorCifrado):
+            crypto_service.descifrar_archivo(cifrado, clave)
+        otra = self.dir / "otra.key"
+        crypto_service.cargar_clave(otra, crear=True)
+        cifrado = crypto_service.cifrar_archivo(reporte, clave)
+        with self.assertRaises(crypto_service.ErrorCifrado):
+            crypto_service.descifrar_archivo(cifrado, otra)
+        no_es = self.escribir("no_es.cifrado", b"texto cualquiera")
+        with self.assertRaises(crypto_service.ErrorCifrado):
+            crypto_service.descifrar_archivo(no_es, clave)
+
+    def test_cp51_sin_clave_no_se_descifra_ni_se_crea_otra(self):
+        reporte = self.escribir("reporte_final.txt", "contenido\n")
+        clave = self.dir / "reporte.key"
+        cifrado = crypto_service.cifrar_archivo(reporte, clave)
+        clave.unlink()
+        with self.assertRaises(crypto_service.ErrorCifrado):
+            crypto_service.descifrar_archivo(cifrado, clave)
+        self.assertFalse(clave.exists())
+        clave.write_text("abcd", encoding="utf-8")                # clave de 2 bytes
+        with self.assertRaises(crypto_service.ErrorCifrado):
+            crypto_service.descifrar_archivo(cifrado, clave)
+        if os.name == "posix":
+            nueva = self.dir / "k" / "nueva.key"
+            cifrado = crypto_service.cifrar_archivo(reporte, nueva)
+            self.assertEqual(stat.S_IMODE(nueva.stat().st_mode), 0o600)
+            self.assertEqual(stat.S_IMODE(cifrado.stat().st_mode), 0o600)
+
+    # ---------- Flujo completo ----------
+
+    def test_cp52_flujo_completo_con_reporte_cifrado(self):
+        cfg = copy.deepcopy(CFG)
+        cfg["rutas"]["salida"] = self.dir / "salida"
+        cfg["rutas"]["linea_base"] = self.dir / "base.txt"
+        cfg["rutas"]["clave_hmac"] = self.dir / "hmac.key"
+        cfg["rutas"]["clave_cifrado"] = self.dir / "reporte.key"
+        import contextlib
+        import io
+        import main
+        with contextlib.redirect_stdout(io.StringIO()):   # no ensuciar la salida de las pruebas
+            main.analisis_completo(cfg, TRAFICO)
+        datos = json.loads((cfg["rutas"]["salida"] / "reporte_consolidado_trafico_laboratorio.json")
+                           .read_text(encoding="utf-8"))
+        fuentes = {h["fuente"] for h in datos["hallazgos"]}
+        self.assertTrue({"red", "patrones", "evasion", "artefactos", "persistencia",
+                         "contrasenas", "privilegios"} <= fuentes)
+        for h in datos["hallazgos"]:
+            for campo in ("regla", "nivel", "evidencia", "recomendacion"):
+                self.assertTrue(h[campo])
+        self.assertTrue(datos["fecha"])
+        cifrado = cfg["rutas"]["salida"] / "reporte_consolidado_trafico_laboratorio.txt.cifrado"
+        self.assertTrue(cifrado.exists())
+        texto = crypto_service.descifrar_archivo(cifrado, cfg["rutas"]["clave_cifrado"]).read_text(encoding="utf-8")
+        self.assertIn("RESUMEN EJECUTIVO", texto)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,31 @@
+H-001 [CRITICO] EVA-01 - Carga escondida en Base64
+  Fuente        : evasion (puntos: 30)
+  Evidencia     : Linea 71: el valor Base64 'PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==' contiene la firma [<script] al decodificarlo (<script>alert(1)</script>)
+  Lineas        : 71
+  Dato original : 2026-11-20 10:28:00,10.0.0.90,10.0.0.8,443,TCP,PA,GET,/buscar?d=PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==,410
+  Recomendacion : Decodificar y validar los parametros en el servidor; bloquear la IP si la carga es intencional.
+H-002 [CRITICO] EVA-02 - Firma ofuscada (entidades HTML, escapes, comentarios SQL o espacios)
+  Fuente        : evasion (puntos: 20)
+  Evidencia     : Linea 72: firma [union select] oculta con comentarios SQL en la ruta /productos?id=1%20union/**/select%20usuario%20from%20cuentas
+  Lineas        : 72
+  Dato original : 2026-11-20 10:28:05,10.0.0.90,10.0.0.8,443,TCP,PA,GET,/productos?id=1%20union/**/select%20usuario%20from%20cuentas,388
+  Recomendacion : Normalizar la entrada antes de validarla y aplicar la validacion en el servidor.
+H-003 [CRITICO] EVA-02 - Firma ofuscada (entidades HTML, escapes, comentarios SQL o espacios)
+  Fuente        : evasion (puntos: 20)
+  Evidencia     : Linea 73: firma [<script] oculta con entidades HTML en la ruta /comentario?t=&lt;script&gt;alert(1)&lt;/script&gt;
+  Lineas        : 73
+  Dato original : 2026-11-20 10:28:10,10.0.0.90,10.0.0.8,443,TCP,PA,GET,/comentario?t=&lt;script&gt;alert(1)&lt;/script&gt;,402
+  Recomendacion : Normalizar la entrada antes de validarla y aplicar la validacion en el servidor.
+H-004 [CRITICO] EVA-02 - Firma ofuscada (entidades HTML, escapes, comentarios SQL o espacios)
+  Fuente        : evasion (puntos: 20)
+  Evidencia     : Linea 74: firma [<script] oculta con escapes \x o %u en la ruta /perfil?n=%u003cscript%u003ealert(1)
+  Lineas        : 74
+  Dato original : 2026-11-20 10:28:15,10.0.0.90,10.0.0.8,443,TCP,PA,GET,/perfil?n=%u003cscript%u003ealert(1),395
+  Recomendacion : Normalizar la entrada antes de validarla y aplicar la validacion en el servidor.
+H-005 [SOSPECHOSO] EVA-03 - Codificacion URL en varias capas (2 o mas)
+  Fuente        : evasion (puntos: 4)
+  Evidencia     : Linea 75: la ruta tiene 3 capas de codificacion URL: /archivo?f=%25252e%25252e%25252fetc%25252fpasswd
+  Lineas        : 75
+  Dato original : 2026-11-20 10:28:20,10.0.0.90,10.0.0.8,443,TCP,PA,GET,/archivo?f=%25252e%25252e%25252fetc%25252fpasswd,377
+  Recomendacion : Rechazar entradas con doble codificacion y decodificar una sola vez en el servidor.
+

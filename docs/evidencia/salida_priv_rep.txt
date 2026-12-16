@@ -1,0 +1,18 @@
+H-001 [CRITICO] PRI-01 - Binario con SUID o SGID no autorizado
+  Evidencia     : /usr/bin/find (modo 4755, dueno root, equipo 10.0.0.8): SUID no autorizado
+H-002 [CRITICO] PRI-01 - Binario con SUID o SGID no autorizado
+  Evidencia     : /opt/respaldo/respaldo.sh (modo 4755, dueno root, equipo 10.0.0.8): SUID no autorizado
+H-003 [CRITICO] PRI-01 - Binario con SUID o SGID no autorizado
+  Evidencia     : /usr/local/bin/monitor (modo 2755, dueno root, equipo 10.0.0.8): SGID no autorizado
+H-004 [CRITICO] PRI-03 - Archivo sensible accesible para otros usuarios
+  Evidencia     : /etc/shadow (modo 0644, dueno root, equipo 10.0.0.8): archivo sensible accesible para otros usuarios
+H-005 [CRITICO] PRI-03 - Archivo sensible accesible para otros usuarios
+  Evidencia     : /home/dev/.ssh/id_ed25519 (modo 0644, dueno dev, equipo 10.0.0.8): archivo sensible accesible para otros usuarios
+H-006 [CRITICO] PRI-04 - Regla sudo que permite todos los comandos sin contrasena (NOPASSWD: ALL)
+  Evidencia     : sudoers_simulado.txt linea 7: 'deploy' puede ejecutar cualquier comando como root sin contrasena
+H-007 [CRITICO] PRI-04 - Regla sudo que permite todos los comandos sin contrasena (NOPASSWD: ALL)
+  Evidencia     : sudoers_simulado.txt linea 8: 'monitor' puede ejecutar cualquier comando como root sin contrasena
+H-008 [SOSPECHOSO] PRI-02 - Archivo escribible por cualquier usuario fuera de carpetas temporales
+  Evidencia     : /etc/cron.d/limpieza (modo 0666, dueno root, equipo 10.0.0.8): cualquier usuario puede escribirlo
+H-009 [SOSPECHOSO] PRI-02 - Archivo escribible por cualquier usuario fuera de carpetas temporales
+  Evidencia     : /opt/app/config.ini (modo 0777, dueno root, equipo 10.0.0.8): cualquier usuario puede escribirlo

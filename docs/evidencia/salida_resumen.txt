@@ -1,0 +1,10 @@
+REPORTE DE ANALISIS - CYBERGUARD ANALYZER
+==================================================
+Archivo analizado : input/trafico_laboratorio.csv
+Fecha de analisis : 2026-12-10 01:26:18
+
+1. RESUMEN EJECUTIVO
+Indice de riesgo  : 81/100 (CRITICO)
+Puntaje total     : 808 (referencia 1000)
+Hallazgos         : 53 (criticos 28, sospechosos 23, informativos 2)
+IP prioritaria    : 10.0.0.90

@@ -1,0 +1,11 @@
+00000000: 4347 4131 8350 a3d1 7c30 ac26 5abe 86a7  CGA1.P..|0.&Z...
+00000010: c5d8 2ceb 9495 8e9d e5c5 f40e 3287 111b  ..,.........2...
+00000020: c385 bd14 fa71 10ef ec93 6af2 4aaf 4d13  .....q....j.J.M.
+00000030: 83cd 8e19 09c6 16ca eb17 1236 ac7e e506  ...........6.~..
+-rw------- 1 usuario usuario 36928 Dec 10 01:26 output/reporte_consolidado_trafico_laboratorio.json.cifrado
+-rw------- 1 usuario usuario 26632 Dec 10 01:26 output/reporte_consolidado_trafico_laboratorio.txt.cifrado
+
+~/.cyberguard:
+total 8
+-rw------- 1 usuario usuario 64 Dec 10 01:26 clave_hmac.key
+-rw------- 1 usuario usuario 64 Dec 10 01:26 clave_reporte.key
